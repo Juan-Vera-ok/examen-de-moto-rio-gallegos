@@ -475,7 +475,7 @@ function volverALaSalida() {
   Object.assign(moto, new Moto(R.SALIDA.x, R.SALIDA.z, R.SALIDA.rumbo));
   caidos.clear(); ponerConos();
   Object.assign(A, { i: 0, frenadoHasta: 0, embHasta: 0, toques: 0 });
-  camIniciada = false; tramoVisto = 'Recta';
+  camIniciada = false; tramoVisto = 'Recta'; tramoActual = null;
   pastilla(R.TRAMOS.find(t => t.nombre === 'Recta'));
   cartel('Intento ' + examen.intento + ' de ' + INTENTOS + ': L apretado, ▼ primera, un toque de ACEL y soltá L de a poco', reloj, 5);
 }
@@ -524,7 +524,7 @@ document.getElementById('b-otra').addEventListener('click', () => {
   examen.intento = 1; examen.faltas = []; examen.reiniciar();
   volverALaSalida();
 });
-let listo = false, reloj = 0, tramoVisto = '', pieVisto = 0;
+let listo = false, reloj = 0, tramoVisto = '', pieVisto = 0, tramoActual = null;
 // Arriba, siempre a la vista: el intento y la marcha y velocidad recomendadas para el tramo.
 function pastilla(t) {
   document.getElementById('tramo').textContent = `Intento ${examen.intento} de ${INTENTOS}` + (t ? ` · ${t.sug}` : '');
@@ -581,7 +581,12 @@ function dibujar(dt) {
   ponerCamara(dt);
   if (piernaIzq) { piernaAbajo.visible = !primera && pieVisto > 0.5; piernaIzq.visible = !primera && pieVisto <= 0.5; }
   const t = R.TRAMOS.find(t => t.dentro(moto.x, moto.z));
-  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; cartel(`${t.nombre}: ${t.consejo}`, reloj, 4); pastilla(t); }
+  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; tramoActual = t; cartel(`${t.nombre}: ${t.consejo}`, reloj, 4); pastilla(t); }
+  // Avisa cuándo cambiar: el botón ▲ (y la marcha del tablero) se iluminan al llegar a la velocidad recomendada.
+  const n = Number(moto.nombreMarcha) || 0, cambios = tramoActual?.cambios;
+  const subi = !!cambios && examen.estado === 'manejando' && n >= 1 && n <= cambios.length && moto.v * 3.6 >= cambios[n - 1] && moto.frenoD + moto.frenoT < 0.1;
+  document.getElementById('b-sube').classList.toggle('sugerido', subi);
+  document.getElementById('marcha').classList.toggle('subi', subi);
   tablero(reloj, moto, ROJO, CORTE);
   sonar();
   render.render(escena, camara);

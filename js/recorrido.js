@@ -110,14 +110,15 @@ export function linea() {
 
 // Carteles por tramo: desde qué punto de la línea (índice aproximado por posición) se muestra cada uno.
 // sug y consejo: marcha y velocidad recomendadas, medidas con js/moto.js (el zigzag sale hasta ~17 km/h; en el
-// "a fondo", saliendo de la U a ~12 km/h, una persona que pasa a 2ª a ~35 km/h llega a 45-50; lo máximo posible con
-// cambios perfectos es ~52: la moto no da para más en 44 m).
+// "a fondo", saliendo de la U a ~12 km/h y cambiando como maneja la mayoría (2ª a ~25, 3ª a ~40, unas 6.000 rpm)
+// se llega a ~48; estirando la 2ª hasta ~8.000 rpm se llega a ~54, pero así no maneja una persona promedio).
+// cambios: a qué km/h se ilumina el botón ▲ para pasar a 2ª, 3ª...
 export const TRAMOS = [
   { nombre: 'Dos ochos sin apoyar el pie', sug: '1ª · 6 a 10 km/h', consejo: 'En 1ª, a 6-10 km/h, con un poco de gas', dentro: (x, z) => z < -0.3 },
   { nombre: 'Recta', sug: '1ª · 10 a 15 km/h', consejo: 'En 1ª, a 10-15 km/h', dentro: (x, z) => z < MITAD && x > 43 },
   { nombre: 'Zigzag', sug: '1ª · 10 a 15 km/h', consejo: 'En 1ª, a 10-15 km/h', dentro: (x, z) => z < MITAD && x <= 43 && x > 22 },
   { nombre: 'Vuelta en U', sug: '1ª · 6 a 10 km/h', consejo: 'En 1ª, a 6-10 km/h', dentro: (x, z) => x <= 12 },
-  { nombre: 'A fondo y frená en los conos', sug: '1ª → 2ª a 35 km/h', consejo: 'Gas a fondo en 1ª, pasá a 2ª a ~35 km/h (llegás a 45-50) y frená con los dos frenos', dentro: (x, z) => z >= MITAD && x > 12 && x <= 58 },
+  { nombre: 'A fondo y frená en los conos', sug: '2ª a 25 · 3ª a 40 km/h', cambios: [25, 40], consejo: 'pasá a 2ª a ~25 km/h y a 3ª a ~40 (llegás a ~48). Frená con los dos frenos', dentro: (x, z) => z >= MITAD && x > 12 && x <= 58 },
   { nombre: 'Pasillo de pelotitas', sug: '1ª · 6 a 10 km/h', consejo: 'En 1ª, a 6-10 km/h, mirando la salida del pasillo', dentro: (x, z) => z >= MITAD - 1 && x > 58 && x <= 78 },
   { nombre: 'Frená en la franja', sug: '1ª · despacio', consejo: 'En 1ª, despacio, y frená hasta 0 en la franja', dentro: (x, z) => x > 78 && z >= MITAD - 1 },
 ];
