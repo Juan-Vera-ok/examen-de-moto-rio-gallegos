@@ -23,8 +23,12 @@ const RADIO_MIN = 2.0;         // m: lo más cerrado que dobla con el manubrio a
 // que pide el equilibrio, tan θ = v² / (g·r). Por eso despacio casi no se inclina, sin forzarlo.
 // El límite es la goma: la aceleración hacia el centro de la curva no puede pasar el agarre (AGARRE),
 // que da ~42° de inclinación como mucho. Lo más cerrado que dobla a cada velocidad sale de ahí y del manubrio.
-const TAN_MAX = AGARRE / G;
+// Además, una 150 de calle no se tumba más de ~35°: más abajo raspan los pedalines (director, 15 dic: "se sigue inclinando un montón").
+const INCL_MAX = 35 * Math.PI / 180;
+const TAN_MAX = Math.min(AGARRE / G, Math.tan(INCL_MAX));
 const radioMin = v => Math.max(RADIO_MIN, v * v / (G * TAN_MAX));
+const CAIDA_V = 1.4;           // m/s (~5 km/h): por debajo, la inclinación que no sostiene el manubrio tira la moto
+const CAIDA_MARGEN = 6 * Math.PI / 180;   // lo que se aguanta con el cuerpo de más
 const TUMBARSE = 0.22;         // s: lo que tarda en inclinarse hacia la curva (no se tumba de golpe)
 const RPS = Math.PI / 30;      // rpm -> rad/s
 
@@ -58,6 +62,7 @@ export class Moto {
     this.arrancando = 0;  // segundos de burro de arranque que faltan
     this.aviso = '';      // por qué no hizo lo que se pidió (lo muestra la interfaz)
     this.plantada = 0;    // cuántas veces se apagó el motor
+    this.caida = false;   // se cayó: casi parada y todavía inclinada
     this.pedidoCambio = 0; this.esperaCambio = 0; this.esperaArranque = 0;
     this.deTeclado = true;   // el último embrague vino del teclado (o de la prueba automática)
   }
@@ -98,6 +103,7 @@ export class Moto {
   }
 
   paso(dt, ent) {
+    if (this.caida) { this.v = 0; this.acel = 0; return; }   // en el piso: no anda más (la interfaz la muestra caída)
     // ent: { acel 0..1, frenoD, frenoT, izq, der, eje (-1..1 o null),
     //        palanca (0 apretada .. 1 suelta, mientras el dedo está en L; null si no),
     //        embrague (tecla apretada: al soltarla la palanca vuelve despacio) }
@@ -168,13 +174,28 @@ export class Moto {
 
     // --- dirección
     const quiere = ent.eje != null ? ent.eje : (ent.der ? 1 : 0) - (ent.izq ? 1 : 0);
-    const rapido = 4 + 2 * Math.min(this.v / 5, 1);
+    // Con los botones (todo o nada) el manubrio se va girando de a poco, como lo haría una persona: un toque corto
+    // pide una curva suave y mantenerlo llega al máximo en ~0,4 s. Soltar o cambiar de lado endereza rápido.
+    const suelta = quiere === 0 || Math.sign(quiere) !== Math.sign(this.giro);
+    const rapido = ent.eje != null || suelta ? 4 + 2 * Math.min(this.v / 5, 1) : 2.5;
     this.giro += Math.max(-1, Math.min(1, (quiere - this.giro))) * Math.min(1, rapido * dt);
     // Lo que pide el piloto: una curva entre recta y la más cerrada posible a esta velocidad.
     const curvaPide = this.giro / radioMin(this.v);
     // La moto se inclina hacia lo que pide el equilibrio de esa curva, con un poco de demora.
     const inclQuiere = Math.atan(this.v * this.v * curvaPide / G);
-    this.incl += (inclQuiere - this.incl) * Math.min(1, dt / TUMBARSE);
+    // Enderezarla cuesta más cuanto más despacio va (lo que la levanta es doblar hacia adentro, y eso necesita
+    // velocidad): frenando fuerte en plena curva, la inclinación no baja a tiempo.
+    const endereza = Math.abs(inclQuiere) < Math.abs(this.incl);
+    const tau = endereza ? TUMBARSE / Math.max(0.15, Math.min(1, this.v / 3)) : TUMBARSE;
+    this.incl += (inclQuiere - this.incl) * Math.min(1, dt / tau);
+    this.incl = Math.max(-INCL_MAX, Math.min(INCL_MAX, this.incl));
+    // Caída (director, 15 dic: "si te inclinás tanto y a tan poca velocidad, si no ponés el pie, te caés"):
+    // andando, lo que sostiene la moto inclinada es la curva; casi parada (menos de ~5 km/h) ni el manubrio a fondo
+    // alcanza. Si la moto sigue inclinada más de lo que aguanta (por ejemplo, frenar fuerte doblando), se va al piso.
+    const aguanta = Math.atan(this.v * this.v / (G * RADIO_MIN)) + CAIDA_MARGEN;
+    if (this.v < CAIDA_V && Math.abs(this.incl) > aguanta) {
+      this.caida = true; this.aviso = 'Se te cayó la moto';
+    }
     // Andando, la curva la hace la inclinación (tan θ · g / v²); casi parada, el manubrio.
     const kInc = Math.max(0, Math.min(1, (this.v - 1.5) / 2.5));
     const curvaIncl = this.v > 0.5 ? G * Math.tan(this.incl) / (this.v * this.v) : 0;

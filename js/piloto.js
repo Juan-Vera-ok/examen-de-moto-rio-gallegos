@@ -88,7 +88,8 @@ export class Piloto {
   }
 
   // pies: [izquierdo, derecho] de 0 (en el pedalín) a 1 (en el piso). sinCabeza: en primera persona.
-  posar(pies, sinCabeza) {
+  // contra: cuánto (rad) endereza el torso respecto de la moto inclinada (contrapeso en las maniobras lentas).
+  posar(pies, sinCabeza, contra = 0) {
     if (!this.listo) return;
     this.esqueleto.bones.forEach((b, i) => { b.quaternion.copy(this.reposo[i]); b.scale.set(1, 1, 1); });
     this.raiz.position.copy(ASIENTO).sub(this.caderaReposo);
@@ -104,6 +105,11 @@ export class Piloto {
     this._girarMundo(this.h.espalda, q().setFromAxisAngle(ejeX, inc * 0.3));
     this._girarMundo(this.h.medio, q().setFromAxisAngle(ejeX, inc * 0.2));
     this._girarMundo(this.h.pecho, q().setFromAxisAngle(ejeX, inc * 0.2));
+    if (contra) {   // gira la columna sobre el eje de la moto, al revés de la inclinación; los brazos se acomodan después
+      const ejeZ = v().set(0, 0, 1).applyQuaternion(raizQ);
+      this._girarMundo(this.h.espalda, q().setFromAxisAngle(ejeZ, -contra * 0.6));
+      this._girarMundo(this.h.pecho, q().setFromAxisAngle(ejeZ, -contra * 0.4));
+    }
     this._girarMundo(this.h.cuello, q().setFromAxisAngle(ejeX, -inc * 0.5));
     this._girarMundo(this.h.cabeza, q().setFromAxisAngle(ejeX, -inc * 0.35));
 

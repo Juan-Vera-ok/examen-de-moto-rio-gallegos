@@ -404,6 +404,13 @@ function autoEntrada() {
   const num = moto.enPuntoMuerto ? 0 : Number(moto.nombreMarcha);
   const objetivo = quiere === 0 ? num : moto.v < 5.5 ? 1 : moto.v < 9 ? 2 : moto.v < 13 ? 3 : 4;
   const e = { izq: false, der: false, eje: Math.max(-1, Math.min(1, ang * 5)), acel: 0, frenoD: false, frenoT: false, embrague: false, cambios: 0 };
+  if (P.get('frenar') && reloj > Number(P.get('frenar'))) {   // prueba: clava los dos frenos doblando (?frenar=SEG)
+    Object.assign(e, { frenoD: true, frenoT: true, embrague: true }); if (P.get('eje')) e.eje = Number(P.get('eje'));
+    return e;
+  }
+  if (P.get('botones')) {   // prueba: maneja con los botones ◀▶ (todo o nada), como en el celular
+    const k = e.eje; e.eje = null; e.der = k > 0.25; e.izq = k < -0.25;
+  }
   if (!moto.motor) { e.embrague = true; e.arranque = true; return e; }
   if (reloj < A.embHasta) {
     e.embrague = true;
@@ -486,7 +493,7 @@ document.getElementById('b-otra').addEventListener('click', () => {
   examen.intento = 1; examen.faltas = []; examen.reiniciar();
   volverALaSalida();
 });
-let listo = false, reloj = 0, tramoVisto = '', pieVisto = 0, pieDerVisto = 0, paradaT = 0, tramoActual = null;
+let listo = false, reloj = 0, tramoVisto = '', pieVisto = 0, pieDerVisto = 0, paradaT = 0, caidaT = 0, tramoActual = null;
 const tramosVistos = new Set();   // el consejo de cada tramo sale solo la primera vez
 // Arriba, siempre a la vista: el intento y la marcha y velocidad recomendadas para el tramo.
 function pastilla(t) {
@@ -496,6 +503,7 @@ const PASO = 1 / 120;
 
 function pasoFisica() {
   const ent = P.get('auto') ? autoEntrada() : leerEntrada();
+  if (P.get('traza') && Math.floor(reloj * (P.get('traza') === '2' ? 20 : 2)) !== Math.floor((reloj - PASO) * (P.get('traza') === '2' ? 20 : 2))) console.log('TRAZA', reloj.toFixed(1), moto.x.toFixed(1), moto.z.toFixed(1), moto.v.toFixed(1), (moto.incl * 57.3).toFixed(0), moto.nombreMarcha, Math.round(moto.rpm));
   if (ent.arranque) moto.arrancar();
   if (ent.cambios) moto.cambiar(Math.sign(ent.cambios));
   reloj += PASO;
@@ -539,12 +547,20 @@ function dibujar(dt) {
   paradaT = moto.v < 0.05 ? paradaT + dt : 0;
   pieDerVisto += ((paradaT > 0.6 ? 1 : 0) - pieDerVisto) * Math.min(1, dt * 5);
   inclNodo.rotation.z = moto.incl - 0.07 * pieVisto * (1 - pieDerVisto);
+  // Caída: la moto termina de irse al piso del lado al que estaba inclinada (rápido al final, como cae algo pesado).
+  caidaT = moto.caida ? caidaT + dt : 0;
+  if (moto.caida) {
+    const k = Math.min(1, caidaT / 0.55) ** 2, lado = Math.sign(moto.incl) || 1;
+    inclNodo.rotation.z = moto.incl + (lado * 1.2 - moto.incl) * k;
+  }
   ponerConos(dt);
   if (ruedaT) { ruedaT.rotation.x = moto.ruedas; ruedaD.rotation.x = moto.ruedas; }
   sol.position.set(moto.x, 0, moto.z).addScaledVector(SOL_DIR, 30);
   sol.target.position.set(moto.x, 0, moto.z);
   motoNodo.updateMatrixWorld(true);
-  piloto.posar(PIES_FIJOS ?? [pieVisto, pieDerVisto], primera);
+  // Contrapeso (técnica de las maniobras lentas): despacio, la moto se inclina y el cuerpo queda más derecho.
+  const contra = moto.caida ? 0 : moto.incl * 0.7 * Math.max(0, Math.min(1, (6 - moto.v) / 4));
+  piloto.posar(moto.caida ? [0, 0] : PIES_FIJOS ?? [pieVisto, pieDerVisto], primera, contra);
   ponerCamara(dt);
   const t = R.TRAMOS.find(t => t.dentro(moto.x, moto.z));
   if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; tramoActual = t; const primera = !tramosVistos.has(t.nombre); tramosVistos.add(t.nombre); cartel(t.nombre, reloj, primera && t.consejo ? 3.5 : 1.8, primera ? t.consejo : ''); pastilla(t); }

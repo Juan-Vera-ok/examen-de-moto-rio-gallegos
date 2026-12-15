@@ -141,6 +141,7 @@ export class Examen {
     }
     // Se apaga el motor: siempre es falta una vez que salió (en las frenadas, poné punto muerto o
     // mantené el embrague; director, 15 dic)
+    if (moto.caida) return this._falta('Se te cayó la moto');
     if (!moto.motor) return this._falta('Se te apagó la moto');
     if (moto.v < LENTO && !this.gracia) {
       // llegando a una frenada se puede ir despacito un poco más (sin apoyar el pie)
