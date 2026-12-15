@@ -581,7 +581,7 @@ function dibujar(dt) {
   ponerCamara(dt);
   if (piernaIzq) { piernaAbajo.visible = !primera && pieVisto > 0.5; piernaIzq.visible = !primera && pieVisto <= 0.5; }
   const t = R.TRAMOS.find(t => t.dentro(moto.x, moto.z));
-  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; tramoActual = t; cartel(`${t.nombre}: ${t.consejo}`, reloj, 4); pastilla(t); }
+  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; tramoActual = t; cartel(`${t.nombre}: ${t.consejo}`, reloj, Math.max(4, (t.nombre.length + t.consejo.length) / 17)); pastilla(t); }
   // Avisa cuándo cambiar: el botón ▲ (y la marcha del tablero) se iluminan al llegar a la velocidad recomendada.
   const n = Number(moto.nombreMarcha) || 0, cambios = tramoActual?.cambios;
   const subi = !!cambios && examen.estado === 'manejando' && n >= 1 && n <= cambios.length && moto.v * 3.6 >= cambios[n - 1] && moto.frenoD + moto.frenoT < 0.1;
