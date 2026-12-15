@@ -32,6 +32,20 @@ const CAIDA_MARGEN = 6 * Math.PI / 180;   // lo que se aguanta con el cuerpo de 
 const TUMBARSE = 0.22;         // s: lo que tarda en inclinarse hacia la curva (no se tumba de golpe)
 const RPS = Math.PI / 30;      // rpm -> rad/s
 
+// Motoneta automática (hasta 150 cc; director, 15 dic): sin embrague ni cambios. Transmisión variable (CVT): la
+// relación se acomoda sola para que el motor gire alto acelerando y bajo andando tranquilo. Embrague centrífugo:
+// suelto en ralentí, empieza a agarrar a ~2800 rpm y patina a poca velocidad (por eso no se planta).
+const AUTO = {
+  masa: 185,                 // kg: motoneta 110 + piloto 75
+  r: 0.25,                   // radio de la rueda (m)
+  kMax: 22 / 0.25,           // rad/s del motor por m/s con la relación más corta (arranque)
+  kMin: 9.2 / 0.25,          // con la más larga (máxima, ~95 km/h)
+  agarra: 2800, pleno: 4400, // rpm: el centrífugo empieza a agarrar y agarra del todo
+  embMax: 24,                // Nm que aguanta el centrífugo agarrado del todo
+  rendimiento: 0.75,         // la correa de la CVT pierde más que la cadena
+  giraA: [3000, 3500],       // rpm que busca la CVT: 3000 + 3500 × puño (a fondo, ~6500: par máximo)
+};
+
 // Par a fondo según las rpm (Nm), curva de un monocilíndrico de 150 cc.
 const CURVA = [[0, 4], [1000, 6], [3000, 11], [6500, 13], [8500, 12], [10000, 9.5], [11000, 6]];
 function parLleno(rpm) {
@@ -46,8 +60,10 @@ function parLleno(rpm) {
 const rozamiento = rpm => 0.6 + 0.00025 * rpm;   // lo que frena el propio motor (Nm)
 
 export class Moto {
-  constructor(x, z, rumbo) {
+  constructor(x, z, rumbo, automatica = false) {
     this.x = x; this.z = z; this.rumbo = rumbo;
+    this.automatica = automatica;   // motoneta: sin embrague ni cambios (ver AUTO)
+    this.kAuto = AUTO.kMax;         // relación actual de la CVT
     this.v = 0;           // m/s, nunca negativa (no hay marcha atrás)
     this.giro = 0;        // -1 a 1, suavizado
     this.incl = 0;        // inclinación que se ve (rad, + = hacia la derecha)
@@ -68,15 +84,15 @@ export class Moto {
   }
 
   get rpm() { return this.we / RPS; }
-  get nombreMarcha() { return MARCHAS[this.marcha]; }
-  get enPuntoMuerto() { return MARCHAS[this.marcha] === 'N'; }
+  get nombreMarcha() { return this.automatica ? 'A' : MARCHAS[this.marcha]; }
+  get enPuntoMuerto() { return !this.automatica && MARCHAS[this.marcha] === 'N'; }
   relacion() { return this.enPuntoMuerto ? 0 : RELACION[MARCHAS[this.marcha]] * PRIMARIA_FINAL; }
 
   // Pedal de cambios: +1 sube, -1 baja. Sin embrague no entra (así se aprende el hábito), pero
   // el pedido espera un cuarto de segundo: se puede apretar el embrague y el pedal casi a la vez.
   // Como en una moto real, de 1ª se sube directo a 2ª y de 2ª se baja directo a 1ª; el punto
   // muerto ("medio cambio") se encuentra subiendo desde 1ª con la moto parada, o bajando de 2ª parado.
-  cambiar(d) { this.pedidoCambio = d; this.esperaCambio = 0.25; }
+  cambiar(d) { if (!this.automatica) { this.pedidoCambio = d; this.esperaCambio = 0.25; } }
   arrancar() { this.esperaArranque = 0.3; }
 
   _cambiar(d) {
@@ -140,15 +156,26 @@ export class Moto {
     // La goma tiene un solo agarre: lo que se usa para doblar no está para frenar (círculo de fricción).
     const aLat = this.v * this.v * Math.abs(this.curva || 0);
     const frenos = Math.min(Math.sqrt(Math.max(0, AGARRE * AGARRE - aLat * aLat)), FRENO_DEL * this.frenoD + FRENO_TRAS * this.frenoT);
-    const resiste = this.v > 0.01 ? MASA * (0.015 * G + frenos) + 0.5 * 1.2 * 0.43 * this.v * this.v : 0;
+    const masa = this.automatica ? AUTO.masa : MASA;
+    const resiste = this.v > 0.01 ? masa * (0.015 * G + frenos) + 0.5 * 1.2 * 0.43 * this.v * this.v : 0;
 
     // --- embrague: trabado (motor y rueda giran juntos) o patinando
-    const k = this.relacion() / R;            // rad/s del cigüeñal por m/s
-    const cap = EMBRAGUE_MAX * Math.max(0, Math.min(1, (this.emb - 0.2) / 0.8)) ** 2.5;   // zona de fricción larga: se puede dosificar
+    let k, cap;
+    if (this.automatica) {
+      // CVT: busca la relación con la que el motor gira a lo que pide el puño (a fondo, cerca del par máximo)
+      const quiere = (AUTO.giraA[0] + AUTO.giraA[1] * puño) * RPS / Math.max(this.v, 0.1);
+      this.kAuto += (Math.max(AUTO.kMin, Math.min(AUTO.kMax, quiere)) - this.kAuto) * Math.min(1, 3 * dt);
+      k = this.kAuto;
+      // centrífugo: cuanto más gira el motor, más agarra (no depende del piloto)
+      cap = AUTO.embMax * Math.max(0, Math.min(1, (rpm - AUTO.agarra) / (AUTO.pleno - AUTO.agarra))) ** 1.5;
+    } else {
+      k = this.relacion() / R;            // rad/s del cigüeñal por m/s
+      cap = EMBRAGUE_MAX * Math.max(0, Math.min(1, (this.emb - 0.2) / 0.8)) ** 2.5;   // zona de fricción larga: se puede dosificar
+    }
     let tc = 0;                               // par que pasa por el embrague (Nm, lado motor)
     if (k > 0 && this.trabado) {
-      const masaEf = MASA + I_MOTOR * k * k;
-      const a = (te * k * RENDIMIENTO - resiste) / masaEf;
+      const masaEf = masa + I_MOTOR * k * k;
+      const a = (te * k * (this.automatica ? AUTO.rendimiento : RENDIMIENTO) - resiste) / masaEf;
       tc = te - I_MOTOR * a * k;
       if (Math.abs(tc) > cap) this.trabado = false;
       else {
@@ -160,14 +187,14 @@ export class Moto {
       const dif = this.we - this.v * k;
       tc = k > 0 ? Math.sign(dif) * cap : 0;
       this.we = Math.max(0, this.we + (te - tc) / I_MOTOR * dt);
-      const a = (tc * k * RENDIMIENTO - resiste) / MASA;
+      const a = (tc * k * (this.automatica ? AUTO.rendimiento : RENDIMIENTO) - resiste) / masa;
       this.v = Math.max(0, this.v + a * dt);
       // si en este paso se igualaron, agarra
       if (k > 0 && cap > 0 && Math.sign(this.we - this.v * k) !== Math.sign(dif)) {
         this.trabado = true; this.we = this.v * k;
       }
     }
-    if (this.motor && this.rpm < 700 && this.arrancando <= 0) {
+    if (!this.automatica && this.motor && this.rpm < 700 && this.arrancando <= 0) {
       this.motor = false; this.plantada++; this.aviso = 'Se plantó el motor: START para arrancar';
     }
     if (!this.motor && this.arrancando <= 0 && k === 0) this.we = Math.max(0, this.we - 200 * dt);
@@ -205,7 +232,7 @@ export class Moto {
     this.rumbo += this.v * curva * dt;
     this.x += Math.cos(this.rumbo) * this.v * dt;
     this.z += Math.sin(this.rumbo) * this.v * dt;
-    this.ruedas += this.v * dt / 0.25;
+    this.ruedas += this.v * dt / (this.automatica ? 0.227 : 0.25);   // la motoneta tiene ruedas de 10 pulgadas
   }
 
   // Punto del piso bajo la punta de la rueda de adelante.

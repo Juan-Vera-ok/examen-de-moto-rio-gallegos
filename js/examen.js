@@ -1,7 +1,8 @@
 // El examinador: mira la moto en cada paso y decide si hubo falta, si se aprobó o si sigue.
 // Reglas (director, 15 dic): 3 intentos; la primera falta corta el intento.
 // Faltas: tocar un cono o una pelotita, salirse del recorrido, apoyar el pie (salvo en las frenadas a 0,
-// donde hay que apoyarlo), que se apague la moto y frenar mal.
+// donde hay que apoyarlo), que se apague la moto y frenar mal. Con la motoneta automática no hay punto muerto
+// que poner ni motor que se plante.
 import * as R from './recorrido.js';
 import { RUEDA_DEL } from './moto.js';
 
@@ -129,14 +130,16 @@ export class Examen {
     if (moto.v < PARADA) {
       if (enD && px > R.FRENADA_X - ZONA_PARADA_D) {
         if (px < R.FRENADA_X - R.FRENADA_TOLERANCIA) return this._falta('Frenaste antes de la línea');
-        this.paroEnD = true; this.gracia = true; this.lento = 0; this.neutroPend = true;
-        return { tipo: 'aviso', texto: 'Bien: frenada del D. Pie en el piso y punto muerto (▲▼), después primera y seguí' };
+        this.paroEnD = true; this.gracia = true; this.lento = 0; this.neutroPend = !moto.automatica;
+        return { tipo: 'aviso', texto: moto.automatica ? 'Bien: frenada del D. Pie en el piso, después seguí'
+          : 'Bien: frenada del D. Pie en el piso y punto muerto (▲▼), después primera y seguí' };
       }
       if (this.paroEnD && !this.paroFinal && x > 80) {
         if (this.pelotitas < 2) return this._falta('No hiciste el pasillo de pelotitas');
         if (px < franja1) return this._falta('Frenaste antes de la franja');
-        this.paroFinal = true; this.gracia = true; this.lento = 0; this.neutroPend = true;
-        return { tipo: 'aviso', texto: 'Bien. Pie en el piso y punto muerto. Después, dos ochos sin apoyar el pie' };
+        this.paroFinal = true; this.gracia = true; this.lento = 0; this.neutroPend = !moto.automatica;
+        return { tipo: 'aviso', texto: moto.automatica ? 'Bien. Pie en el piso. Después, dos ochos sin apoyar el pie'
+          : 'Bien. Pie en el piso y punto muerto. Después, dos ochos sin apoyar el pie' };
       }
     }
     // Se apaga el motor: siempre es falta una vez que salió (en las frenadas, poné punto muerto o

@@ -147,3 +147,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #20262b; col
 #cargando { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: #20262b; font-size: 22px; z-index: 5; }
 #cargando.listo { display: none; }
+
+/* Elegir vehículo al entrar */
+#elegir { position: fixed; inset: 0; z-index: 60; display: none; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 16px; background: rgba(24, 29, 34, 0.94); color: #eef; text-align: center; }
+#elegir.visible { display: flex; }
+#elegir h1 { margin: 0; font-size: clamp(22px, 5vw, 34px); }
+#elegir .opciones { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+#elegir button { min-width: 230px; padding: 18px 22px; border-radius: 16px; border: 2px solid #5fa8d3; background: #2b3540;
+  color: #fff; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+#elegir button b { font-size: clamp(18px, 3.6vw, 24px); }
+#elegir button small { opacity: 0.8; font-size: 14px; }
+#elegir button:active { background: #35506a; }
+#elegir p { font-size: 12px; opacity: 0.6; margin: 0; }
+/* Motoneta automática: sin cambios ni embrague */
+body.automatica .cambios, body.automatica #emb, body.automatica #b-start { display: none; }

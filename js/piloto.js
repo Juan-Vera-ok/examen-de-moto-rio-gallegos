@@ -13,6 +13,14 @@ const PEDALIN = [0.17, 0.36, -0.1];                    // tobillo en el pedalín
 const PISO = [0.36, 0.09, -0.02];                       // tobillo con el pie apoyado al costado
 const PULGAR = 0.4;                                     // rad: el pulgar cierra sobre el puño
 const INCLINA = 1.12;                                   // rad: el torso va para adelante (moto deportiva, manubrio bajo)
+// Medidas por vehículo (en el espacio de cada modelo). 'cambios' son las de arriba; 'auto' se miden sobre la motoneta.
+const GEOM = {
+  cambios: { asiento: ASIENTO, puño: PUÑO, agarre: AGARRE, pedalin: PEDALIN, piso: PISO, inclina: INCLINA, rodilla: [0.25, 0.6, 0.6] },
+  // motoneta (medida sobre la Vino ya agrandada): asiento a 0,79 entre z -0,35 y -0,05, piso para los pies a 0,33
+  // entre z 0 y 0,27, puños en x 0,21-0,345, y 1,03, z 0,24. Se va sentado derecho, con los pies en el piso de la motoneta.
+  auto: { asiento: new THREE.Vector3(0, 0.89, -0.25), puño: [0.27, 1.07, 0.17], agarre: [0.27, 1.05, 0.26],
+    pedalin: [0.13, 0.42, 0.1], piso: [0.36, 0.09, -0.02], inclina: 0.35, rodilla: [0.2, 0.95, 0.8] },
+};
 
 const v = () => new THREE.Vector3(), q = () => new THREE.Quaternion();
 const _a = v(), _b = v(), _c = v(), _t = v(), _k = v(), _p = v(), _q1 = q(), _q2 = q(), _q3 = q();
@@ -89,17 +97,20 @@ export class Piloto {
 
   // pies: [izquierdo, derecho] de 0 (en el pedalín) a 1 (en el piso). sinCabeza: en primera persona.
   // contra: cuánto (rad) endereza el torso respecto de la moto inclinada (contrapeso en las maniobras lentas).
+  vehiculo(tipo) { this.g = GEOM[tipo] || GEOM.cambios; }
+
   posar(pies, sinCabeza, contra = 0) {
     if (!this.listo) return;
+    const g = this.g || GEOM.cambios;
     this.esqueleto.bones.forEach((b, i) => { b.quaternion.copy(this.reposo[i]); b.scale.set(1, 1, 1); });
-    this.raiz.position.copy(ASIENTO).sub(this.caderaReposo);
+    this.raiz.position.copy(g.asiento).sub(this.caderaReposo);
     this.raiz.updateMatrixWorld(true);
     const L = o => this.padre.localToWorld(new THREE.Vector3(...o));
     const raizQ = this.raiz.getWorldQuaternion(q());
     const ejeX = v().set(1, 0, 0).applyQuaternion(raizQ);
 
     // torso adelante, cabeza mirando al frente
-    const inc = INCLINA;   // (enderezarse parado lo dejaba sin llegar al puño)
+    const inc = g.inclina;   // (enderezarse parado lo dejaba sin llegar al puño)
     // la pelvis también se inclina (así se va en una deportiva); el resto lo reparte la columna
     this._girarMundo(this.h.cadera, q().setFromAxisAngle(ejeX, inc * 0.3));
     this._girarMundo(this.h.espalda, q().setFromAxisAngle(ejeX, inc * 0.3));
@@ -118,19 +129,19 @@ export class Piloto {
       // hombros un poco adelante (como cuando se estira para agarrar el manubrio) y brazos al manubrio, codo abajo y afuera
       this._girarMundo(this.h.hombro[i], q().setFromAxisAngle(v().set(0, 1, 0).applyQuaternion(raizQ), -s * 0.5));
       this._girarMundo(this.h.hombro[i], q().setFromAxisAngle(v().set(0, 0, 1).applyQuaternion(raizQ), -s * 0.3));
-      this._dosHuesos(this.h.brazo[i], this.h.antebrazo[i], this.h.mano[i], L(esp(PUÑO)), L(esp([0.5, 0.6, -0.1])));
+      this._dosHuesos(this.h.brazo[i], this.h.antebrazo[i], this.h.mano[i], L(esp(g.puño)), L(esp([0.5, 0.6, -0.1])));
       // mano: los dedos para adelante y la palma abajo, agarrando el puño
       const giro = q().setFromAxisAngle(v().set(0, 1, 0), -s * Math.PI / 2);
       this._ponerMundo(this.h.mano[i], raizQ.clone().multiply(giro).multiply(this.manoRel[i]));
       // la mano apunta al puño (los nudillos sobre el puño) y los dedos lo envuelven
       const nudillo = this.h.dedos[i][3];   // Middle1
-      if (nudillo) this._apuntar(this.h.mano[i], nudillo.getWorldPosition(v()), L(esp(AGARRE)));
+      if (nudillo) this._apuntar(this.h.mano[i], nudillo.getWorldPosition(v()), L(esp(g.agarre)));
       for (const d of this.h.dedos[i]) if (d) { d.rotateX(1.25); }
       for (const d of this.h.pulgar[i]) if (d) { d.rotateZ(PULGAR * s); }
       // piernas: del pedalín al piso según cuánto se apoya el pie; rodilla adelante y afuera
       const k = pies[i];
-      const tob = PEDALIN.map((p, j) => p + (PISO[j] - p) * k);
-      this._dosHuesos(this.h.muslo[i], this.h.pierna[i], this.h.pie[i], L(esp(tob)), L(esp([0.25 + 0.2 * k, 0.6, 0.6])));
+      const tob = g.pedalin.map((p, j) => p + (g.piso[j] - p) * k);
+      this._dosHuesos(this.h.muslo[i], this.h.pierna[i], this.h.pie[i], L(esp(tob)), L(esp([g.rodilla[0] + 0.2 * k, g.rodilla[1], g.rodilla[2]])));
       this._ponerMundo(this.h.pie[i], raizQ.clone().multiply(this.pieRel[i]));
     }
     this._ojo = this.h.cabeza.localToWorld(v().set(0, 0.08, 0.12));

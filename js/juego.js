@@ -4,7 +4,7 @@ import { Piloto } from './piloto.js';
 import * as R from './recorrido.js';
 import { Moto, ROJO, CORTE } from './moto.js';
 import { Examen, INTENTOS } from './examen.js';
-import { leerEntrada, armarMandos, cartel, tablero } from './interfaz.js';
+import { leerEntrada, armarMandos, cartel, tablero, ponerAutomatica } from './interfaz.js';
 
 // Argumentos de prueba en la dirección: ?auto=1 (maneja solo), ?cam=1|3, ?sim=SEG (adelanta SEG segundos),
 // ?linea=0, ?fija=x,y,z,mx,my,mz (cámara quieta mirando a un punto).
@@ -227,21 +227,52 @@ if (P.get('debug')) window.piloto = piloto;
 const PIES_FIJOS = P.get('pies')?.split(',').map(Number);   // para capturas: ?pies=1,0
 fetch('assets/piloto.json').then(r => r.json()).then(j => piloto.cargar(j)).catch(e => console.log('ERROR piloto', e));
 
-// La moto viene en un .json con el .glb en base64 (así se puede servir en cualquier lado).
-fetch('assets/moto.json').then(r => r.json()).then(j => {
-  const bin = Uint8Array.from(atob(j.glb), c => c.charCodeAt(0));
-  new GLTFLoader().parse(bin.buffer, '', armarMoto, e => console.log('ERROR moto', e));
-});
+// Dos vehículos (director, 15 dic): la moto con cambios y la motoneta automática. Se elige al entrar
+// (o con ?moto=cambios|auto en las pruebas). Cada uno viene en un .json con el .glb en base64 (así se puede
+// servir en cualquier lado), con las ruedas en nodos propios (rueda_tras, rueda_del).
+const VEHICULOS = {
+  cambios: { modelo: 'assets/moto.json', salida: ['Para salir', 'L apretado, ▼ primera, un toque de ACEL y deslizá L hacia abajo despacio'] },
+  auto: { modelo: 'assets/motoneta.json', salida: ['Para salir', 'Acelerá de a poco con ACEL: la motoneta no tiene cambios'], preparar: prepararMotoneta },
+};
+// La Vino viene a escala real de una 50 (1,66 m): se agranda a la de una 125-150 (distancia entre ejes 1,27 m, como la moto),
+// con el piso en y 0 y el medio entre las ruedas en el origen. Las ruedas pasan a girar sobre su eje y se saca el caballete.
+function prepararMotoneta(m) {
+  const K = 1.08, PISO = -0.513, MEDIO = 0.046;
+  m.getObjectByName('Kickstand_3')?.removeFromParent();
+  const g = new THREE.Group(); g.add(m);
+  m.scale.setScalar(K); m.position.set(0, -PISO * K, -MEDIO * K);
+  g.updateMatrixWorld(true);
+  for (const [nodo, nombre] of [['Backwheel_4', 'rueda_tras'], ['Frontwheel_6', 'rueda_del']]) {
+    const r = g.getObjectByName(nodo); if (!r) continue;
+    const c = new THREE.Box3().setFromObject(r).getCenter(new THREE.Vector3());
+    const eje = new THREE.Group(); eje.name = nombre; eje.position.copy(c); g.add(eje); eje.updateMatrixWorld(true);
+    eje.attach(r);
+  }
+  return g;
+}
+let TIPO = 'cambios';
+const esAuto = () => TIPO === 'auto';
+function empezar(tipo) {
+  TIPO = tipo;
+  ponerAutomatica(esAuto());
+  Object.assign(moto, new Moto(R.SALIDA.x, R.SALIDA.z, R.SALIDA.rumbo, esAuto()));
+  document.getElementById('elegir').classList.remove('visible');
+  fetch(VEHICULOS[tipo].modelo).then(r => r.json()).then(j => {
+    const bin = Uint8Array.from(atob(j.glb), c => c.charCodeAt(0));
+    new GLTFLoader().parse(bin.buffer, '', armarMoto, e => console.log('ERROR moto', e));
+  });
+}
 function armarMoto(g) {
-  const m = g.scene;
+  const m = VEHICULOS[TIPO].preparar?.(g.scene) ?? g.scene;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   ruedaT = m.getObjectByName('rueda_tras');
   ruedaD = m.getObjectByName('rueda_del');
   inclNodo.add(m);
+  piloto.vehiculo(TIPO);
   document.getElementById('cargando').classList.add('listo');
   listo = true;
   tramoVisto = 'Recta'; pastilla(R.TRAMOS.find(t => t.nombre === 'Recta'));
-  cartel('Para salir', reloj, 7, 'L apretado, ▼ primera, un toque de ACEL y deslizá L hacia abajo despacio');
+  cartel(...VEHICULOS[TIPO].salida.slice(0, 1), reloj, 7, VEHICULOS[TIPO].salida[1]);
 }
 
 // ---- Cámaras
@@ -411,6 +442,15 @@ function autoEntrada() {
   if (P.get('botones')) {   // prueba: maneja con los botones ◀▶ (todo o nada), como en el celular
     const k = e.eje; e.eje = null; e.der = k > 0.25; e.izq = k < -0.25;
   }
+  if (moto.automatica) {   // motoneta: solo puño y frenos
+    const fino = examen.paroFinal && quiere < 3;
+    if (fino) { if (moto.v < quiere - 0.1) e.acel = 0.1; else if (moto.v > quiere + 0.25) e.frenoT = true; return e; }
+    if (quiere === 0) { if (moto.v > 0) { e.frenoD = true; e.frenoT = true; } return e; }   // sin embrague: para frenar a 0 hay que frenar
+    if (moto.v < quiere - 0.3) e.acel = quiere > 20 ? 1 : moto.v < 2 ? 0.25 : 0.4;
+    else if (moto.v > quiere + (x > 80 ? 0.15 : 0.6)) { e.frenoD = true; e.frenoT = true; }
+    else e.acel = 0.1;
+    return e;
+  }
   if (!moto.motor) { e.embrague = true; e.arranque = true; return e; }
   if (reloj < A.embHasta) {
     e.embrague = true;
@@ -441,12 +481,12 @@ window.__examen = examen;
 let pausaHasta = 0;       // después de una falta, unos segundos quieto antes de volver a la salida
 
 function volverALaSalida() {
-  Object.assign(moto, new Moto(R.SALIDA.x, R.SALIDA.z, R.SALIDA.rumbo));
+  Object.assign(moto, new Moto(R.SALIDA.x, R.SALIDA.z, R.SALIDA.rumbo, esAuto()));
   caidos.clear(); ponerConos();
   Object.assign(A, { i: 0, frenadoHasta: 0, embHasta: 0, toques: 0 });
   camIniciada = false; tramoVisto = 'Recta'; tramoActual = null;
   pastilla(R.TRAMOS.find(t => t.nombre === 'Recta'));
-  cartel('Intento ' + examen.intento + ' de ' + INTENTOS, reloj, 2.5, '▼ primera y soltá L de a poco');
+  cartel('Intento ' + examen.intento + ' de ' + INTENTOS, reloj, 2.5, esAuto() ? 'Acelerá de a poco' : '▼ primera y soltá L de a poco');
 }
 
 function mostrarResultado() {
@@ -497,7 +537,7 @@ let listo = false, reloj = 0, tramoVisto = '', pieVisto = 0, pieDerVisto = 0, pa
 const tramosVistos = new Set();   // el consejo de cada tramo sale solo la primera vez
 // Arriba, siempre a la vista: el intento y la marcha y velocidad recomendadas para el tramo.
 function pastilla(t) {
-  document.getElementById('tramo').textContent = `Intento ${examen.intento} de ${INTENTOS}` + (t ? ` · ${t.sug}` : '');
+  document.getElementById('tramo').textContent = `Intento ${examen.intento} de ${INTENTOS}` + (t ? ` · ${esAuto() ? t.sugA : t.sug}` : '');
 }
 const PASO = 1 / 120;
 
@@ -563,7 +603,7 @@ function dibujar(dt) {
   piloto.posar(moto.caida ? [0, 0] : PIES_FIJOS ?? [pieVisto, pieDerVisto], primera, contra);
   ponerCamara(dt);
   const t = R.TRAMOS.find(t => t.dentro(moto.x, moto.z));
-  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; tramoActual = t; const primera = !tramosVistos.has(t.nombre); tramosVistos.add(t.nombre); cartel(t.nombre, reloj, primera && t.consejo ? 3.5 : 1.8, primera ? t.consejo : ''); pastilla(t); }
+  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; tramoActual = t; const primera = !tramosVistos.has(t.nombre); tramosVistos.add(t.nombre); const consejo = esAuto() ? t.consejoA ?? t.consejo : t.consejo; cartel(t.nombre, reloj, primera && consejo ? 3.5 : 1.8, primera ? consejo : ''); pastilla(t); }
   // Avisa cuándo cambiar: el botón ▲ (y la marcha del tablero) se iluminan al llegar a la velocidad recomendada.
   const n = Number(moto.nombreMarcha) || 0, cambios = tramoActual?.cambios;
   const subi = !!cambios && examen.estado === 'manejando' && n >= 1 && n <= cambios.length && moto.v * 3.6 >= cambios[n - 1] && moto.frenoD + moto.frenoT < 0.1;
@@ -590,6 +630,13 @@ function cuadro(ahora) {
   }
   dibujar(dt);
   requestAnimationFrame(cuadro);
+}
+
+// Al entrar se elige el vehículo (en las pruebas, ?moto=cambios|auto lo salta)
+if (P.get('moto')) empezar(P.get('moto') === 'auto' ? 'auto' : 'cambios');
+else {
+  document.getElementById('elegir').classList.add('visible');
+  for (const b of document.querySelectorAll('#elegir [data-tipo]')) b.addEventListener('click', () => empezar(b.dataset.tipo));
 }
 
 if (P.has('sim')) {

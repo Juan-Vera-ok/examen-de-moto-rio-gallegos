@@ -11,6 +11,13 @@ const est = {
   arranque: false, // se apretó START
 };
 const tec = { acel: false, embrague: false, frenoD: false, frenoT: false, izq: false, der: false };
+// Motoneta automática: no hay embrague; L es el freno trasero (en las motonetas está en la mano izquierda).
+let automatica = false;
+export function ponerAutomatica(si) {
+  automatica = si;
+  document.body.classList.toggle('automatica', si);
+  document.querySelector('#b-l .txt').innerHTML = si ? 'L<small>freno trasero</small>' : 'L<small>embrague · deslizá ↓</small>';
+}
 
 // Sigue a un dedo mientras se arrastra; mover recibe (x, y) de -1 a 1 dentro del elemento.
 function seguirDedo(el, mover, soltar, empezar) {
@@ -73,10 +80,11 @@ export function armarMandos({ camara, linea, primerToque }) {
   const bl = document.getElementById('b-l'), rl = bl.querySelector('.relleno');
   let ly0 = 0;
   seguirDedo(bl, (x, y) => {
+    if (automatica) { est.frenoL = true; bl.classList.add('apretado'); return; }
     est.palanca = Math.max(0, Math.min(1, (y - ly0) / 3.2));
     rl.style.width = Math.round((1 - est.palanca) * 100) + '%';
     bl.classList.add('apretado');
-  }, () => { est.palanca = null; rl.style.width = '0%'; bl.classList.remove('apretado'); }, (x, y) => { ly0 = y; });
+  }, () => { est.palanca = null; est.frenoL = false; rl.style.width = '0%'; bl.classList.remove('apretado'); }, (x, y) => { ly0 = y; });
   mantener('b-r', 'frenoD');
   document.getElementById('b-start').addEventListener('pointerdown', e => { e.preventDefault(); est.arranque = true; primerToque?.(); });
   document.getElementById('b-camara').addEventListener('pointerdown', e => { e.preventDefault(); camara(); });
@@ -107,8 +115,8 @@ export function armarMandos({ camara, linea, primerToque }) {
 // Lo que se pide en este paso. Los toques del pedal y el arranque se entregan una sola vez.
 export function leerEntrada() {
   const e = {
-    acel: Math.max(est.acel, tec.acel ? 1 : 0), palanca: est.palanca, embrague: tec.embrague,
-    frenoD: est.frenoD || tec.frenoD, frenoT: est.frenoT || tec.frenoT,
+    acel: Math.max(est.acel, tec.acel ? 1 : 0), palanca: automatica ? null : est.palanca, embrague: !automatica && tec.embrague,
+    frenoD: est.frenoD || tec.frenoD, frenoT: est.frenoT || tec.frenoT || est.frenoL || (automatica && tec.embrague),
     izq: est.izq || tec.izq, der: est.der || tec.der, eje: est.eje,
     cambios: est.cambios, arranque: est.arranque,
   };
