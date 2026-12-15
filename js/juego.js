@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Piloto } from './piloto.js';
 import * as R from './recorrido.js';
 import { Moto, ROJO, CORTE } from './moto.js';
 import { Examen, INTENTOS } from './examen.js';
@@ -220,56 +221,11 @@ motoNodo.add(inclNodo);
 escena.add(motoNodo);
 let ruedaT = null, ruedaD = null;
 
-const ropa = new THREE.MeshLambertMaterial({ color: '#2b3540' });
-const casco = new THREE.MeshPhongMaterial({ color: '#d8dde2', shininess: 60 });
-const visera = new THREE.MeshPhongMaterial({ color: '#1a1d22', shininess: 90 });
-const guante = new THREE.MeshLambertMaterial({ color: '#1b1b1b' });
-const piloto = new THREE.Group();
-const cabeza = new THREE.Group();
-function hueso(a, b, r, mat) {  // cilindro de a hasta b
-  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, va.distanceTo(vb), 4, 10), mat);
-  m.position.copy(va).add(vb).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
-  m.castShadow = true;
-  return m;
-}
-const brazos = new THREE.Group();
-let piernaIzq = null, piernaAbajo = null;
-{
-  const torso = hueso([0, 0.9, -0.3], [0, 1.24, -0.02], 0.17, ropa);
-  for (const s of [1, -1]) {
-    // cada pierna cuelga de la cadera para poder bajar el pie (+X del modelo es la izquierda)
-    const cad = new THREE.Vector3(0.12 * s, 0.86, -0.32), g = new THREE.Group();
-    g.position.copy(cad);
-    const rel = p => p.map((v, i) => v - cad.getComponent(i));
-    g.add(hueso(rel([0.12 * s, 0.86, -0.32]), rel([0.19 * s, 0.66, 0.04]), 0.075, ropa));   // muslo
-    g.add(hueso(rel([0.19 * s, 0.66, 0.04]), rel([0.17 * s, 0.36, -0.2]), 0.06, ropa));     // pierna
-    piloto.add(g);
-    if (s === 1) {
-      piernaIzq = g;
-      // la misma pierna estirada hasta el piso, al costado de la moto (se ve con la moto parada)
-      piernaAbajo = new THREE.Group();
-      piernaAbajo.add(hueso([0.12, 0.86, -0.32], [0.3, 0.47, -0.2], 0.075, ropa));
-      piernaAbajo.add(hueso([0.3, 0.47, -0.2], [0.4, 0.06, -0.16], 0.06, ropa));
-      const bota = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.26), guante);
-      bota.position.set(0.41, 0.04, -0.1); piernaAbajo.add(bota);
-      piernaAbajo.visible = false;
-      piloto.add(piernaAbajo);
-    }
-    brazos.add(hueso([0.2 * s, 1.2, 0.0], [0.27 * s, 1.0, 0.22], 0.055, ropa));        // brazo
-    brazos.add(hueso([0.27 * s, 1.0, 0.22], [0.31 * s, 0.9, 0.4], 0.05, ropa));        // antebrazo
-    const mano = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), guante);
-    mano.position.set(0.31 * s, 0.89, 0.42); brazos.add(mano);
-  }
-  const c = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), casco);
-  const v = new THREE.Mesh(new THREE.SphereGeometry(0.152, 18, 10, -0.9, 1.8, 1.1, 0.8), visera);
-  v.rotation.y = 0; c.castShadow = true;
-  cabeza.add(c, v);
-  cabeza.position.set(0, 1.4, 0.06);
-  piloto.add(torso, cabeza, brazos);
-  inclNodo.add(piloto);
-}
+// El piloto (js/piloto.js): se sienta en la moto y apoya uno o los dos pies moviendo sus huesos.
+const piloto = new Piloto(inclNodo);
+if (P.get('debug')) window.piloto = piloto;
+const PIES_FIJOS = P.get('pies')?.split(',').map(Number);   // para capturas: ?pies=1,0
+fetch('assets/piloto.json').then(r => r.json()).then(j => piloto.cargar(j)).catch(e => console.log('ERROR piloto', e));
 
 // La moto viene en un .json con el .glb en base64 (así se puede servir en cualquier lado).
 fetch('assets/moto.json').then(r => r.json()).then(j => {
@@ -301,10 +257,19 @@ function ponerCamara(dt) {
     camara.position.set(f[0], f[1], f[2]); camara.up.set(0, 1, 0); camara.lookAt(f[3], f[4], f[5]);
     return;
   }
+  if (P.get('orbita')) {  // para capturas: cámara alrededor de la moto (grados desde el frente, distancia, alto)
+    // opcional: a qué punto de la moto mira (x izquierda, y, z adelante), p. ej. ?orbita=-60,0.6,0.9,0.22,0.72,0.4
+    const [g, d, h, lx = 0, ly = 0.8, lz = 0] = P.get('orbita').split(',').map(Number), a = r + g * Math.PI / 180;
+    const mira = new THREE.Vector3(lx, ly, lz).applyMatrix4(motoNodo.matrixWorld);
+    camara.fov = 40;
+    camara.position.set(mira.x + Math.cos(a) * d, h, mira.z + Math.sin(a) * d); camara.up.set(0, 1, 0);
+    camara.lookAt(mira); camara.updateProjectionMatrix();
+    return;
+  }
   if (primera) {
     // Desde el casco: un poco adelante de la cabeza, mirando la pista; se inclina con la moto (menos).
     camara.fov = 80;
-    const ojo = new THREE.Vector3(0, 1.34, 0.2).applyMatrix4(inclNodo.matrixWorld);
+    const ojo = piloto.ojos()?.clone() ?? new THREE.Vector3(0, 1.34, 0.2).applyMatrix4(inclNodo.matrixWorld);
     camara.position.copy(ojo);
     const mira = new THREE.Vector3(fx * 4, 0, fz * 4).add(motoNodo.position);
     camara.up.set(0, 1, 0).applyAxisAngle(new THREE.Vector3(fx, 0, fz), moto.incl * 0.5);
@@ -320,9 +285,6 @@ function ponerCamara(dt) {
     camara.position.copy(camPos); camara.up.set(0, 1, 0); camara.lookAt(camMira);
   }
   camara.updateProjectionMatrix();
-  // en primera persona no se ve la propia cabeza ni el torso
-  cabeza.visible = !primera;
-  piloto.children.forEach(c => { if (c !== brazos) c.visible = !primera; });
 }
 
 function cambiarCamara() {
@@ -524,7 +486,7 @@ document.getElementById('b-otra').addEventListener('click', () => {
   examen.intento = 1; examen.faltas = []; examen.reiniciar();
   volverALaSalida();
 });
-let listo = false, reloj = 0, tramoVisto = '', pieVisto = 0, tramoActual = null;
+let listo = false, reloj = 0, tramoVisto = '', pieVisto = 0, pieDerVisto = 0, paradaT = 0, tramoActual = null;
 const tramosVistos = new Set();   // el consejo de cada tramo sale solo la primera vez
 // Arriba, siempre a la vista: el intento y la marcha y velocidad recomendadas para el tramo.
 function pastilla(t) {
@@ -570,17 +532,20 @@ function pasoFisica() {
 function dibujar(dt) {
   motoNodo.position.set(moto.x, 0, moto.z);
   motoNodo.rotation.y = Math.PI / 2 - moto.rumbo;
-  // parada: apoya el pie izquierdo y la moto se inclina un poco hacia ese lado
+  // Despacio apoya el pie izquierdo y la moto se inclina un poco hacia ese lado; parada un rato, los dos pies
+  // (el director, 15 dic: "que pueda bajar el pie o los 2 pies") y queda derecha.
   const pie = Math.max(0, Math.min(1, (0.5 - moto.v) / 0.4));
   pieVisto += (pie - pieVisto) * Math.min(1, dt * 8);
-  inclNodo.rotation.z = moto.incl - 0.07 * pieVisto;
+  paradaT = moto.v < 0.05 ? paradaT + dt : 0;
+  pieDerVisto += ((paradaT > 0.6 ? 1 : 0) - pieDerVisto) * Math.min(1, dt * 5);
+  inclNodo.rotation.z = moto.incl - 0.07 * pieVisto * (1 - pieDerVisto);
   ponerConos(dt);
   if (ruedaT) { ruedaT.rotation.x = moto.ruedas; ruedaD.rotation.x = moto.ruedas; }
   sol.position.set(moto.x, 0, moto.z).addScaledVector(SOL_DIR, 30);
   sol.target.position.set(moto.x, 0, moto.z);
   motoNodo.updateMatrixWorld(true);
+  piloto.posar(PIES_FIJOS ?? [pieVisto, pieDerVisto], primera);
   ponerCamara(dt);
-  if (piernaIzq) { piernaAbajo.visible = !primera && pieVisto > 0.5; piernaIzq.visible = !primera && pieVisto <= 0.5; }
   const t = R.TRAMOS.find(t => t.dentro(moto.x, moto.z));
   if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; tramoActual = t; const primera = !tramosVistos.has(t.nombre); tramosVistos.add(t.nombre); cartel(t.nombre, reloj, primera && t.consejo ? 3.5 : 1.8, primera ? t.consejo : ''); pastilla(t); }
   // Avisa cuándo cambiar: el botón ▲ (y la marcha del tablero) se iluminan al llegar a la velocidad recomendada.

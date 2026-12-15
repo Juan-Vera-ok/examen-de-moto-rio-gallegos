@@ -31,6 +31,7 @@ y abrí `http://127.0.0.1:8765/`.
 ## Créditos
 
 - Moto: "[Motorcycle SZH2I2 Low Poly](https://sketchfab.com/3d-models/motorcycle-szh2i2-low-poly-90781bbcd91940318ece2b0f4cee98e5)" de ChamberSu, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) (convertida de formato, con las ruedas separadas y las texturas achicadas).
+- Piloto: "[Biker](https://sketchfab.com/3d-models/biker-1594447c9f2d4b618dd59fd3272b6db6)" de Idris.Abass, hecho con [Ready Player Me](https://readyplayer.me); publicado como CC BY 4.0, y los avatares de Ready Player Me van bajo [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es) (sin fines comerciales). Texturas achicadas y postura armada por código.
 - Sonido del motor: "[Racing car engine sound loops](https://opengameart.org/content/racing-car-engine-sound-loops)" de qubodup, CC0.
 - [three.js](https://threejs.org/), licencia MIT.
 
