@@ -1,5 +1,5 @@
 // Moto de calle de 150 cc con motor, embrague y caja de 5 marchas (1-N-2-3-4-5).
-// La dirección sigue siendo simple; lo que se hace "de verdad" es la tracción:
+// Todo con las leyes de Newton (F = m·a): tracción, frenos, aire y también las curvas (ver dirección).
 // el motor gira con su propia inercia, el embrague patina hasta que agarra, y si se frena
 // en marcha sin embrague el motor se planta, como en una moto real.
 // Posición = punto del piso entre las dos ruedas. Rumbo 0 = hacia +x; crece girando de +x hacia +z.
@@ -18,10 +18,14 @@ const RELACION = { '1': 2.8, '2': 1.85, '3': 1.38, '4': 1.1, '5': 0.92 };
 const RENDIMIENTO = 0.9;
 const EMBRAGUE_MAX = 40;       // Nm que aguanta el embrague suelto (más que el motor: no patina)
 const FRENO_DEL = 6.5, FRENO_TRAS = 3.0, AGARRE = 8.8;  // m/s²
-const RADIO_MIN = 2.0;         // m: lo más cerrado que dobla, muy despacio
-// Lo más que se inclina según la velocidad: despacio casi nada (se dobla con el manubrio),
-// rápido hasta ~34°. Con eso sale lo más cerrado que puede doblar a cada velocidad.
-const inclMax = v => 0.22 + 0.38 * Math.max(0, Math.min(1, (v - 2) / 10));
+const RADIO_MIN = 2.0;         // m: lo más cerrado que dobla con el manubrio a fondo (~32° de dirección, como una 150 de calle)
+// Doblar es física, no un tope inventado: en una curva de radio r a velocidad v, la moto se inclina lo
+// que pide el equilibrio, tan θ = v² / (g·r). Por eso despacio casi no se inclina, sin forzarlo.
+// El límite es la goma: la aceleración hacia el centro de la curva no puede pasar el agarre (AGARRE),
+// que da ~42° de inclinación como mucho. Lo más cerrado que dobla a cada velocidad sale de ahí y del manubrio.
+const TAN_MAX = AGARRE / G;
+const radioMin = v => Math.max(RADIO_MIN, v * v / (G * TAN_MAX));
+const TUMBARSE = 0.22;         // s: lo que tarda en inclinarse hacia la curva (no se tumba de golpe)
 const RPS = Math.PI / 30;      // rpm -> rad/s
 
 // Par a fondo según las rpm (Nm), curva de un monocilíndrico de 150 cc.
@@ -125,7 +129,9 @@ export class Moto {
     te -= rozamiento(rpm) * (this.we > 0 ? 1 : 0);
 
     // --- lo que frena a la moto (N): rodadura, aire y frenos
-    const frenos = Math.min(AGARRE, FRENO_DEL * this.frenoD + FRENO_TRAS * this.frenoT);
+    // La goma tiene un solo agarre: lo que se usa para doblar no está para frenar (círculo de fricción).
+    const aLat = this.v * this.v * Math.abs(this.curva || 0);
+    const frenos = Math.min(Math.sqrt(Math.max(0, AGARRE * AGARRE - aLat * aLat)), FRENO_DEL * this.frenoD + FRENO_TRAS * this.frenoT);
     const resiste = this.v > 0.01 ? MASA * (0.015 * G + frenos) + 0.5 * 1.2 * 0.55 * this.v * this.v : 0;
 
     // --- embrague: trabado (motor y rueda giran juntos) o patinando
@@ -162,14 +168,20 @@ export class Moto {
     const quiere = ent.eje != null ? ent.eje : (ent.der ? 1 : 0) - (ent.izq ? 1 : 0);
     const rapido = 4 + 2 * Math.min(this.v / 5, 1);
     this.giro += Math.max(-1, Math.min(1, (quiere - this.giro))) * Math.min(1, rapido * dt);
-    const radio = Math.max(RADIO_MIN, this.v * this.v / (G * Math.tan(inclMax(this.v))));
-    const curva = this.giro / radio;
+    // Lo que pide el piloto: una curva entre recta y la más cerrada posible a esta velocidad.
+    const curvaPide = this.giro / radioMin(this.v);
+    // La moto se inclina hacia lo que pide el equilibrio de esa curva, con un poco de demora.
+    const inclQuiere = Math.atan(this.v * this.v * curvaPide / G);
+    this.incl += (inclQuiere - this.incl) * Math.min(1, dt / TUMBARSE);
+    // Andando, la curva la hace la inclinación (tan θ · g / v²); casi parada, el manubrio.
+    const kInc = Math.max(0, Math.min(1, (this.v - 1.5) / 2.5));
+    const curvaIncl = this.v > 0.5 ? G * Math.tan(this.incl) / (this.v * this.v) : 0;
+    let curva = curvaPide * (1 - kInc) + curvaIncl * kInc;
+    curva = Math.max(-1 / RADIO_MIN, Math.min(1 / RADIO_MIN, curva));
+    this.curva = curva;
     this.rumbo += this.v * curva * dt;
     this.x += Math.cos(this.rumbo) * this.v * dt;
     this.z += Math.sin(this.rumbo) * this.v * dt;
-
-    const inclQuiere = Math.atan(this.v * this.v * curva / G);
-    this.incl += (inclQuiere - this.incl) * Math.min(1, 6 * dt);
     this.ruedas += this.v * dt / 0.25;
   }
 

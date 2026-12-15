@@ -413,13 +413,13 @@ function autoEntrada() {
   }
   A.i = mejor;
   let j = A.i, acum = 0;
-  const mirar = 1.2 + 0.3 * moto.v;
+  const mirar = 1.2 + 0.3 * moto.v + 0.5 * Math.max(0, moto.v - 3);  // mira más lejos cuanto más rápido (la moto tarda en tumbarse)
   while (j < LINEA.length - 1 && acum < mirar) { acum += Math.hypot(LINEA[j + 1][0] - LINEA[j][0], LINEA[j + 1][1] - LINEA[j][1]); j++; }
   let ang = Math.atan2(LINEA[j][1] - moto.z, LINEA[j][0] - moto.x) - moto.rumbo;
   ang = Math.atan2(Math.sin(ang), Math.cos(ang));
 
   const x = moto.x, z = moto.z;
-  let quiere = 2.6;                                  // zigzag, U y pasillo: despacio (~9 km/h)
+  let quiere = Number(P.get('zz')) || 2.6;            // zigzag, U y pasillo: despacio (~9 km/h); ?zz=m/s para probar el zigzag más rápido
   if (z < R.MITAD && x > 46) quiere = 9;
   if (x < 14 && !(z >= R.MITAD && x > 8)) quiere = 2.1;          // vuelta en U, muy cerrada
   if (z >= R.MITAD && x > 12 && x < R.FRENADA_X && !A.frenadoHasta) {
@@ -441,7 +441,7 @@ function autoEntrada() {
   // marcha que corresponde a la velocidad
   const num = moto.enPuntoMuerto ? 0 : Number(moto.nombreMarcha);
   const objetivo = quiere === 0 ? num : moto.v < 5.5 ? 1 : moto.v < 9 ? 2 : moto.v < 13 ? 3 : 4;
-  const e = { izq: ang < -0.03, der: ang > 0.03, acel: 0, frenoD: false, frenoT: false, embrague: false, cambios: 0 };
+  const e = { izq: false, der: false, eje: Math.max(-1, Math.min(1, ang * 5)), acel: 0, frenoD: false, frenoT: false, embrague: false, cambios: 0 };
   if (!moto.motor) { e.embrague = true; e.arranque = true; return e; }
   if (reloj < A.embHasta) {
     e.embrague = true;
