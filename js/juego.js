@@ -284,7 +284,7 @@ function armarMoto(g) {
   inclNodo.add(m);
   document.getElementById('cargando').classList.add('listo');
   listo = true;
-  tramoVisto = 'Recta';
+  tramoVisto = 'Recta'; pastilla(R.TRAMOS.find(t => t.nombre === 'Recta'));
   cartel('Para salir: L apretado, ▼ primera, un toque de ACEL y deslizá L hacia abajo despacio', reloj, 7);
 }
 
@@ -476,7 +476,7 @@ function volverALaSalida() {
   caidos.clear(); ponerConos();
   Object.assign(A, { i: 0, frenadoHasta: 0, embHasta: 0, toques: 0 });
   camIniciada = false; tramoVisto = 'Recta';
-  document.getElementById('tramo').textContent = `Intento ${examen.intento} de ${INTENTOS}`;
+  pastilla(R.TRAMOS.find(t => t.nombre === 'Recta'));
   cartel('Intento ' + examen.intento + ' de ' + INTENTOS + ': L apretado, ▼ primera, un toque de ACEL y soltá L de a poco', reloj, 5);
 }
 
@@ -525,6 +525,10 @@ document.getElementById('b-otra').addEventListener('click', () => {
   volverALaSalida();
 });
 let listo = false, reloj = 0, tramoVisto = '', pieVisto = 0;
+// Arriba, siempre a la vista: el intento y la marcha y velocidad recomendadas para el tramo.
+function pastilla(t) {
+  document.getElementById('tramo').textContent = `Intento ${examen.intento} de ${INTENTOS}` + (t ? ` · ${t.sug}` : '');
+}
 const PASO = 1 / 120;
 
 function pasoFisica() {
@@ -577,7 +581,7 @@ function dibujar(dt) {
   ponerCamara(dt);
   if (piernaIzq) { piernaAbajo.visible = !primera && pieVisto > 0.5; piernaIzq.visible = !primera && pieVisto <= 0.5; }
   const t = R.TRAMOS.find(t => t.dentro(moto.x, moto.z));
-  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; cartel(t.nombre, reloj); }
+  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; cartel(`${t.nombre}: ${t.consejo}`, reloj, 4); pastilla(t); }
   tablero(reloj, moto, ROJO, CORTE);
   sonar();
   render.render(escena, camara);
