@@ -12,7 +12,7 @@ export const RALENTI = 1400, CORTE = 10200, ROJO = 9500;  // rpm
 const G = 9.81;
 const MASA = 205;              // kg: moto 130 + piloto 75
 const R = 0.29;                // radio de la rueda trasera (m)
-const I_MOTOR = 0.02;          // kg·m² del cigüeñal y el volante (con lo que se ve reflejado de la caja)
+const I_MOTOR = 0.008;         // kg·m² del cigüeñal y el volante de una 150 (antes 0.02: pesaba como 140 kg más en 1ª)
 const PRIMARIA_FINAL = 3.0 * 2.9;
 const RELACION = { '1': 2.8, '2': 1.85, '3': 1.38, '4': 1.1, '5': 0.92 };
 const RENDIMIENTO = 0.9;
@@ -126,13 +126,15 @@ export class Moto {
     let puño = 1 - (1 - this.acel) ** 2.5;   // el puño abre mucho al principio (como la mariposa de verdad)
     if (this.motor) puño = Math.max(puño, Math.min(0.25, Math.max(0, 0.08 + (RALENTI - rpm) * 0.0005)));  // ralentí
     let te = this.motor && rpm < CORTE ? puño * parLleno(rpm) : 0;
-    te -= rozamiento(rpm) * (this.we > 0 ? 1 : 0);
+    // La curva de par ya es lo que entrega neto (medido en el banco): el rozamiento interno solo se siente
+    // como freno motor cuando se cierra el gas. Antes se restaba siempre y la moto andaba ~20 % menos.
+    te -= (1 - puño) * rozamiento(rpm) * (this.we > 0 ? 1 : 0);
 
     // --- lo que frena a la moto (N): rodadura, aire y frenos
     // La goma tiene un solo agarre: lo que se usa para doblar no está para frenar (círculo de fricción).
     const aLat = this.v * this.v * Math.abs(this.curva || 0);
     const frenos = Math.min(Math.sqrt(Math.max(0, AGARRE * AGARRE - aLat * aLat)), FRENO_DEL * this.frenoD + FRENO_TRAS * this.frenoT);
-    const resiste = this.v > 0.01 ? MASA * (0.015 * G + frenos) + 0.5 * 1.2 * 0.55 * this.v * this.v : 0;
+    const resiste = this.v > 0.01 ? MASA * (0.015 * G + frenos) + 0.5 * 1.2 * 0.43 * this.v * this.v : 0;
 
     // --- embrague: trabado (motor y rueda giran juntos) o patinando
     const k = this.relacion() / R;            // rad/s del cigüeñal por m/s
