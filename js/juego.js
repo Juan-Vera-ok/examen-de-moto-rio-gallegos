@@ -497,6 +497,28 @@ function mostrarResultado() {
   console.log(document.title);
 }
 window.__mostrarResultado = mostrarResultado;
+
+// Compartir: el menú del celular (WhatsApp, Instagram...); en la compu, copia el texto.
+const URL_EXAMEN = 'https://examenmotoriogallegos.vercel.app';
+function textoCompartir() {
+  if (examen.estado === 'aprobado') {
+    const como = examen.intento === 1 ? 'en el primer intento, sin faltas' : `en el intento ${examen.intento} de ${INTENTOS}`;
+    return `¡Aprobé el examen de moto de Río Gallegos ${como}! 🏍️ ¿Vos lo pasás? ${URL_EXAMEN}`;
+  }
+  const ultima = examen.faltas[examen.faltas.length - 1];
+  return `Me bocharon en el examen de moto de Río Gallegos 😅${ultima ? ` La última: «${ultima}».` : ''} ¿Vos lo pasás? ${URL_EXAMEN}`;
+}
+window.__textoCompartir = textoCompartir;
+document.getElementById('b-compartir').addEventListener('click', async () => {
+  const b = document.getElementById('b-compartir'), texto = textoCompartir();
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Examen de moto — Río Gallegos', text: texto }); } catch { }
+    return;
+  }
+  try { await navigator.clipboard.writeText(texto); b.textContent = '¡Copiado! Pegalo donde quieras'; }
+  catch { window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener'); }
+  setTimeout(() => { b.textContent = 'Compartir resultado'; }, 2500);
+});
 document.getElementById('b-otra').addEventListener('click', () => {
   document.getElementById('resultado').classList.remove('visible');
   examen.intento = 1; examen.faltas = []; examen.reiniciar();
