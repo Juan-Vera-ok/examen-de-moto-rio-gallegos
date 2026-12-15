@@ -40,10 +40,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #20262b; col
 .start.llama { background: #c8343499; border-color: #ff9090; animation: late 0.9s infinite; }
 @keyframes late { 50% { transform: translateX(-50%) scale(1.12); } }
 
-#cartel { position: fixed; top: 22%; left: 50%; transform: translate(-50%, -8px); padding: 10px 22px;
-  background: #000a; border-radius: 12px; font-size: clamp(18px, 4.5vw, 30px); font-weight: 800;
+/* Debajo del tablero, chico: no tapa la calle ni la moto */
+#cartel { position: fixed; top: calc(max(6px, env(safe-area-inset-top)) + 84px); left: 50%; transform: translate(-50%, -8px); padding: 6px 16px;
+  background: #0009; border-radius: 10px; font-size: clamp(15px, 3vw, 20px); font-weight: 800; width: max-content; max-width: 64vw;
   opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; text-align: center; }
-#cartel.largo { font-size: clamp(14px, 2.6vw, 20px); max-width: 60vw; }
+#cartel.largo { font-size: clamp(13px, 2.3vw, 16px); }
+#cartel b { display: block; }
+#cartel small { display: block; margin-top: 2px; font-size: clamp(11px, 2vw, 14px); font-weight: 600; opacity: .9; }
 #cartel.visible { opacity: 1; transform: translate(-50%, 0); }
 
 /* Controles al estilo de una consola portátil */

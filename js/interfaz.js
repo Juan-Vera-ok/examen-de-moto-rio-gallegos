@@ -117,9 +117,16 @@ export function leerEntrada() {
 }
 
 let cartelHasta = 0;
-export function cartel(texto, ahora, dura = 2.2) {
+// Cartel del medio: un título corto y, si hace falta, un renglón chico debajo.
+export function cartel(texto, ahora, dura = 2.2, detalle = '') {
   const c = document.getElementById('cartel');
-  if (c.textContent !== texto) c.textContent = texto;
+  const clave = texto + '|' + detalle;
+  if (c.dataset.clave !== clave) {
+    c.dataset.clave = clave;
+    const b = document.createElement('b'); b.textContent = texto;
+    c.replaceChildren(b);
+    if (detalle) { const d = document.createElement('small'); d.textContent = detalle; c.append(d); }
+  }
   c.classList.toggle('largo', texto.length > 40);
   c.classList.add('visible');
   cartelHasta = ahora + dura;

@@ -109,18 +109,19 @@ export function linea() {
 }
 
 // Carteles por tramo: desde qué punto de la línea (índice aproximado por posición) se muestra cada uno.
-// sug y consejo: marcha y velocidad recomendadas, medidas con js/moto.js (el zigzag sale hasta ~17 km/h; en el
+// sug: marcha y velocidad recomendadas (fijas arriba); consejo: lo que no dice sug, en chico debajo del nombre del
+// tramo, solo la primera vez que se pasa por ahí (director, 15 dic: "mucha contaminación visual"). Medidas medidas con js/moto.js (el zigzag sale hasta ~17 km/h; en el
 // "a fondo", saliendo de la U a ~12 km/h y cambiando como maneja la mayoría (2ª a ~25, 3ª a ~40, unas 6.000 rpm)
 // se llega a ~48; estirando la 2ª hasta ~8.000 rpm se llega a ~54, pero así no maneja una persona promedio).
 // Despacio (U, pasillo, ochos) la 1ª con el embrague suelto tironea: a 6 km/h el motor ya está en el ralentí. Por eso
 // la técnica de siempre: embrague en la zona de fricción, gas parejo y freno trasero (el delantero, en curva lenta, tira).
 // cambios: a qué km/h se ilumina el botón ▲ para pasar a 2ª, 3ª...
 export const TRAMOS = [
-  { nombre: 'Dos ochos sin apoyar el pie', sug: '1ª · 6 a 10 km/h', consejo: 'En 1ª, a 6-10 km/h: embrague a medias, gas parejo y freno trasero suave', dentro: (x, z) => z < -0.3 },
-  { nombre: 'Recta', sug: '1ª · 10 a 15 km/h', consejo: 'En 1ª, a 10-15 km/h', dentro: (x, z) => z < MITAD && x > 43 },
-  { nombre: 'Zigzag', sug: '1ª · 10 a 15 km/h', consejo: 'En 1ª, a 10-15 km/h', dentro: (x, z) => z < MITAD && x <= 43 && x > 22 },
-  { nombre: 'Vuelta en U', sug: '1ª · 6 a 10 km/h', consejo: 'En 1ª, a 6-10 km/h: embrague a medias, gas parejo y freno trasero suave', dentro: (x, z) => x <= 12 },
-  { nombre: 'A fondo y frená en los conos', sug: '2ª a 25 · 3ª a 40 km/h', cambios: [25, 40], consejo: 'pasá a 2ª a ~25 km/h y a 3ª a ~40 (llegás a ~48). Frená con los dos frenos', dentro: (x, z) => z >= MITAD && x > 12 && x <= 58 },
-  { nombre: 'Pasillo de pelotitas', sug: '1ª · 6 a 10 km/h', consejo: 'En 1ª, a 6-10 km/h: embrague a medias, gas parejo y freno trasero suave. Mirá la salida del pasillo', dentro: (x, z) => z >= MITAD - 1 && x > 58 && x <= 78 },
-  { nombre: 'Frená en la franja', sug: '1ª · despacio', consejo: 'En 1ª, despacio, y frená hasta 0 en la franja', dentro: (x, z) => x > 78 && z >= MITAD - 1 },
+  { nombre: 'Dos ochos sin apoyar el pie', sug: '1ª · 6 a 10 km/h', consejo: 'Embrague a medias, gas parejo y freno trasero suave', dentro: (x, z) => z < -0.3 },
+  { nombre: 'Recta', sug: '1ª · 10 a 15 km/h', consejo: '', dentro: (x, z) => z < MITAD && x > 43 },
+  { nombre: 'Zigzag', sug: '1ª · 10 a 15 km/h', consejo: '', dentro: (x, z) => z < MITAD && x <= 43 && x > 22 },
+  { nombre: 'Vuelta en U', sug: '1ª · 6 a 10 km/h', consejo: 'Embrague a medias, gas parejo y freno trasero suave', dentro: (x, z) => x <= 12 },
+  { nombre: 'A fondo y frená en los conos', sug: '2ª a 25 · 3ª a 40 km/h', cambios: [25, 40], consejo: 'Pasá a 2ª a 25 y a 3ª a 40 km/h. Frená con los dos frenos', dentro: (x, z) => z >= MITAD && x > 12 && x <= 58 },
+  { nombre: 'Pasillo de pelotitas', sug: '1ª · 6 a 10 km/h', consejo: 'Embrague a medias, gas parejo y freno trasero suave', dentro: (x, z) => z >= MITAD - 1 && x > 58 && x <= 78 },
+  { nombre: 'Frená en la franja', sug: '1ª · despacio', consejo: 'Frená hasta 0 en la franja', dentro: (x, z) => x > 78 && z >= MITAD - 1 },
 ];

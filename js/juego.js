@@ -285,7 +285,7 @@ function armarMoto(g) {
   document.getElementById('cargando').classList.add('listo');
   listo = true;
   tramoVisto = 'Recta'; pastilla(R.TRAMOS.find(t => t.nombre === 'Recta'));
-  cartel('Para salir: L apretado, ▼ primera, un toque de ACEL y deslizá L hacia abajo despacio', reloj, 7);
+  cartel('Para salir', reloj, 7, 'L apretado, ▼ primera, un toque de ACEL y deslizá L hacia abajo despacio');
 }
 
 // ---- Cámaras
@@ -477,7 +477,7 @@ function volverALaSalida() {
   Object.assign(A, { i: 0, frenadoHasta: 0, embHasta: 0, toques: 0 });
   camIniciada = false; tramoVisto = 'Recta'; tramoActual = null;
   pastilla(R.TRAMOS.find(t => t.nombre === 'Recta'));
-  cartel('Intento ' + examen.intento + ' de ' + INTENTOS + ': L apretado, ▼ primera, un toque de ACEL y soltá L de a poco', reloj, 5);
+  cartel('Intento ' + examen.intento + ' de ' + INTENTOS, reloj, 2.5, '▼ primera y soltá L de a poco');
 }
 
 function mostrarResultado() {
@@ -525,6 +525,7 @@ document.getElementById('b-otra').addEventListener('click', () => {
   volverALaSalida();
 });
 let listo = false, reloj = 0, tramoVisto = '', pieVisto = 0, tramoActual = null;
+const tramosVistos = new Set();   // el consejo de cada tramo sale solo la primera vez
 // Arriba, siempre a la vista: el intento y la marcha y velocidad recomendadas para el tramo.
 function pastilla(t) {
   document.getElementById('tramo').textContent = `Intento ${examen.intento} de ${INTENTOS}` + (t ? ` · ${t.sug}` : '');
@@ -549,7 +550,7 @@ function pasoFisica() {
   if (moto.aviso) { cartel(moto.aviso, reloj, 2.5); moto.aviso = ''; }
   const r = examen.paso(PASO, moto);
   if (!r) return;
-  if (r.tipo === 'aviso') cartel(r.texto, reloj, 4.5);
+  if (r.tipo === 'aviso') { const i = r.texto.indexOf('. '); cartel(i > 0 ? r.texto.slice(0, i) : r.texto, reloj, 4.5, i > 0 ? r.texto.slice(i + 2) : ''); }
   if (r.tipo === 'falta') {
     if (r.cono != null) caidos.set(r.cono, { t: 0, dir: moto.rumbo });
     moto.v = 0;
@@ -581,7 +582,7 @@ function dibujar(dt) {
   ponerCamara(dt);
   if (piernaIzq) { piernaAbajo.visible = !primera && pieVisto > 0.5; piernaIzq.visible = !primera && pieVisto <= 0.5; }
   const t = R.TRAMOS.find(t => t.dentro(moto.x, moto.z));
-  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; tramoActual = t; cartel(`${t.nombre}: ${t.consejo}`, reloj, Math.max(4, (t.nombre.length + t.consejo.length) / 17)); pastilla(t); }
+  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; tramoActual = t; const primera = !tramosVistos.has(t.nombre); tramosVistos.add(t.nombre); cartel(t.nombre, reloj, primera && t.consejo ? 3.5 : 1.8, primera ? t.consejo : ''); pastilla(t); }
   // Avisa cuándo cambiar: el botón ▲ (y la marcha del tablero) se iluminan al llegar a la velocidad recomendada.
   const n = Number(moto.nombreMarcha) || 0, cambios = tramoActual?.cambios;
   const subi = !!cambios && examen.estado === 'manejando' && n >= 1 && n <= cambios.length && moto.v * 3.6 >= cambios[n - 1] && moto.frenoD + moto.frenoT < 0.1;
