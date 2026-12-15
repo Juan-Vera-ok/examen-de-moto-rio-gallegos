@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#20262b">
+<title>Examen de moto — Río Gallegos (práctica no oficial)</title>
+<meta name="claude:search" content="Simulador 3D para practicar el examen práctico de moto en un playón con conos: recta, zigzag, vuelta en U, frenada de emergencia y pasillo de pelotitas. Se maneja con botones en pantalla desde el celular acostado, con cámara desde el casco o detrás de la moto. Parecido a un simulador de manejo o un juego de motos de prueba de habilidad.">
+<meta name="description" content="Practicá desde el celular el examen práctico de moto de Río Gallegos: zigzag, vuelta en U, frenada, pelotitas y los ochos. Gratis. Práctica no oficial.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://examenmotoriogallegos.vercel.app/">
+<meta property="og:title" content="¿Rendís la moto en Río Gallegos? Practicá el examen">
+<meta property="og:description" content="Desde el celular y gratis: zigzag, vuelta en U, frenada, pelotitas y los ochos. Práctica no oficial.">
+<meta property="og:image" content="https://examenmotoriogallegos.vercel.app/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Moto en el playón del examen esquivando conos">
+<meta property="og:locale" content="es_AR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="estilo.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+
+<div id="tablero">
+  <span id="tramo">Intento 1 de 3</span>
+  <div id="instrumentos">
+    <div id="marcha" class="neutro">N</div>
+    <div class="vel"><b id="velocidad">0</b><small>km/h</small></div>
+    <div class="rpm"><div class="tubo"><div id="rpm-barra"></div></div><small id="rpm-texto">1400 rpm</small></div>
+    <div id="emb" title="Embrague apretado">EMB</div>
+  </div>
+</div>
+<div id="cartel"></div>
+<!-- Controles al estilo de una consola portátil: cruceta y palanca a la izquierda, cuatro botones en rombo a la derecha -->
+<button id="b-l" class="gatillo izq"><span class="relleno"></span><span class="txt">L<small>embrague · deslizá ↓</small></span></button>
+<button id="b-r" class="gatillo der">R<small>freno del.</small></button>
+<button id="b-start" class="start">START</button>
+<div id="controles">
+  <div class="mando izquierdo">
+    <div id="cruceta" class="cruceta" aria-label="Cruceta">
+      <span class="flecha izq">◀</span><span class="flecha der">▶</span>
+    </div>
+    <div id="palanca" class="palanca" aria-label="Palanca"><div class="perilla"></div></div>
+  </div>
+  <div class="mando derecho">
+    <div class="rombo">
+      <div class="cambios"><button id="b-sube" class="cambio">▲<small>cambio</small></button><button id="b-baja" class="cambio"><small>cambio</small>▼</button></div>
+      <button id="b-camara" class="boton arriba" title="Cambiar cámara">CÁM</button>
+      <button id="b-freno" class="boton izq freno">FRENO<small>trasero</small></button>
+      <button id="b-linea" class="boton der" title="Línea del recorrido">LÍNEA</button>
+      <button id="b-acel" class="boton abajo acel"><span class="relleno"></span><span class="txt">ACEL<small>deslizá ↑</small></span></button>
+    </div>
+  </div>
+</div>
+
+<div id="falta"><b>FALTA</b><span id="falta-texto"></span><small id="falta-intento"></small></div>
+<div id="resultado">
+  <div class="hoja">
+    <h1 id="res-titulo"></h1>
+    <p id="res-sub"></p>
+    <ol id="res-lista"></ol>
+    <button id="b-otra">Rendir de nuevo</button>
+  </div>
+</div>
+
+<div id="girar">Girá el celular para manejar 🔄</div>
+<div id="aviso">Práctica no oficial. No tiene relación con la Municipalidad de Río Gallegos.<br>
+Desarrollado por <b>Juan Ignacio Vera</b> · <a href="https://github.com/juan-vera-ok" target="_blank" rel="noopener">GitHub</a> · <a href="https://juanignaciovera.com" target="_blank" rel="noopener">Portfolio</a> · <a href="https://www.linkedin.com/in/juan-ignacio-vera" target="_blank" rel="noopener">LinkedIn</a> · <a href="creditos.html">Créditos</a></div>
+<div id="cargando">Cargando…</div>
+
+<script type="module" src="js/juego.js"></script>
+</body>
+</html>

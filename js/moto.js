@@ -1,0 +1,180 @@
+// Moto de calle de 150 cc con motor, embrague y caja de 5 marchas (1-N-2-3-4-5).
+// La dirección sigue siendo simple; lo que se hace "de verdad" es la tracción:
+// el motor gira con su propia inercia, el embrague patina hasta que agarra, y si se frena
+// en marcha sin embrague el motor se planta, como en una moto real.
+// Posición = punto del piso entre las dos ruedas. Rumbo 0 = hacia +x; crece girando de +x hacia +z.
+
+export const DISTANCIA_EJES = 1.27;      // medido sobre el modelo
+export const RUEDA_DEL = 0.668 + 0.245;  // del centro de la moto a la punta de la rueda de adelante
+export const MARCHAS = ['1', 'N', '2', '3', '4', '5'];   // orden de la palanca de cambios (1-N-2-3-4-5)
+export const RALENTI = 1400, CORTE = 10200, ROJO = 9500;  // rpm
+
+const G = 9.81;
+const MASA = 205;              // kg: moto 130 + piloto 75
+const R = 0.29;                // radio de la rueda trasera (m)
+const I_MOTOR = 0.02;          // kg·m² del cigüeñal y el volante (con lo que se ve reflejado de la caja)
+const PRIMARIA_FINAL = 3.0 * 2.9;
+const RELACION = { '1': 2.8, '2': 1.85, '3': 1.38, '4': 1.1, '5': 0.92 };
+const RENDIMIENTO = 0.9;
+const EMBRAGUE_MAX = 40;       // Nm que aguanta el embrague suelto (más que el motor: no patina)
+const FRENO_DEL = 6.5, FRENO_TRAS = 3.0, AGARRE = 8.8;  // m/s²
+const RADIO_MIN = 2.0;         // m: lo más cerrado que dobla, muy despacio
+// Lo más que se inclina según la velocidad: despacio casi nada (se dobla con el manubrio),
+// rápido hasta ~34°. Con eso sale lo más cerrado que puede doblar a cada velocidad.
+const inclMax = v => 0.22 + 0.38 * Math.max(0, Math.min(1, (v - 2) / 10));
+const RPS = Math.PI / 30;      // rpm -> rad/s
+
+// Par a fondo según las rpm (Nm), curva de un monocilíndrico de 150 cc.
+const CURVA = [[0, 4], [1000, 6], [3000, 11], [6500, 13], [8500, 12], [10000, 9.5], [11000, 6]];
+function parLleno(rpm) {
+  for (let i = 1; i < CURVA.length; i++) {
+    if (rpm <= CURVA[i][0]) {
+      const [a, ta] = CURVA[i - 1], [b, tb] = CURVA[i];
+      return ta + (tb - ta) * (rpm - a) / (b - a);
+    }
+  }
+  return 6;
+}
+const rozamiento = rpm => 0.6 + 0.00025 * rpm;   // lo que frena el propio motor (Nm)
+
+export class Moto {
+  constructor(x, z, rumbo) {
+    this.x = x; this.z = z; this.rumbo = rumbo;
+    this.v = 0;           // m/s, nunca negativa (no hay marcha atrás)
+    this.giro = 0;        // -1 a 1, suavizado
+    this.incl = 0;        // inclinación que se ve (rad, + = hacia la derecha)
+    this.ruedas = 0;      // ángulo de giro de las ruedas
+    this.marcha = 1;      // índice en MARCHAS: arranca en punto muerto
+    this.motor = true;    // encendido
+    this.we = RALENTI * RPS;  // velocidad del cigüeñal (rad/s)
+    this.emb = 1;         // embrague: 0 apretado, 1 suelto
+    this.acel = 0;        // puño del acelerador 0..1
+    this.frenoD = 0; this.frenoT = 0;   // 0..1
+    this.trabado = false; // embrague agarrado del todo (motor y rueda juntos)
+    this.arrancando = 0;  // segundos de burro de arranque que faltan
+    this.aviso = '';      // por qué no hizo lo que se pidió (lo muestra la interfaz)
+    this.plantada = 0;    // cuántas veces se apagó el motor
+    this.pedidoCambio = 0; this.esperaCambio = 0; this.esperaArranque = 0;
+    this.deTeclado = true;   // el último embrague vino del teclado (o de la prueba automática)
+  }
+
+  get rpm() { return this.we / RPS; }
+  get nombreMarcha() { return MARCHAS[this.marcha]; }
+  get enPuntoMuerto() { return MARCHAS[this.marcha] === 'N'; }
+  relacion() { return this.enPuntoMuerto ? 0 : RELACION[MARCHAS[this.marcha]] * PRIMARIA_FINAL; }
+
+  // Pedal de cambios: +1 sube, -1 baja. Sin embrague no entra (así se aprende el hábito), pero
+  // el pedido espera un cuarto de segundo: se puede apretar el embrague y el pedal casi a la vez.
+  // Como en una moto real, de 1ª se sube directo a 2ª y de 2ª se baja directo a 1ª; el punto
+  // muerto ("medio cambio") se encuentra subiendo desde 1ª con la moto parada, o bajando de 2ª parado.
+  cambiar(d) { this.pedidoCambio = d; this.esperaCambio = 0.25; }
+  arrancar() { this.esperaArranque = 0.3; }
+
+  _cambiar(d) {
+    const m = MARCHAS[this.marcha], parada = this.v < 0.3;
+    let n;
+    if (m === '1' && d > 0) n = parada ? 'N' : '2';
+    else if (m === '2' && d < 0) n = parada ? 'N' : '1';
+    else if (m === 'N') n = d > 0 ? '2' : '1';
+    else n = MARCHAS[Math.max(0, Math.min(MARCHAS.length - 1, this.marcha + d))];
+    if (m === '1' && d < 0) return;   // 1ª es la de más abajo
+    this.marcha = MARCHAS.indexOf(n); this.trabado = false;
+  }
+
+  _pedidos(dt) {
+    if (this.esperaCambio > 0) {
+      if (this.emb <= 0.5) { this._cambiar(this.pedidoCambio); this.esperaCambio = 0; }
+      else if ((this.esperaCambio -= dt) <= 0) this.aviso = 'Apretá el embrague (L) para cambiar';
+    }
+    if (this.esperaArranque > 0) {
+      if (this.motor) this.esperaArranque = 0;
+      else if (this.enPuntoMuerto || this.emb <= 0.3) { this.arrancando = 0.6; this.esperaArranque = 0; }
+      else if ((this.esperaArranque -= dt) <= 0) this.aviso = 'Para arrancar: punto muerto o embrague apretado (L)';
+    }
+  }
+
+  paso(dt, ent) {
+    // ent: { acel 0..1, frenoD, frenoT, izq, der, eje (-1..1 o null),
+    //        palanca (0 apretada .. 1 suelta, mientras el dedo está en L; null si no),
+    //        embrague (tecla apretada: al soltarla la palanca vuelve despacio) }
+    // --- mandos: el puño, el embrague y los frenos no saltan de golpe
+    const hacia = (v, obj, sube, baja) => v < obj ? Math.min(obj, v + sube * dt) : Math.max(obj, v - baja * dt);
+    this.acel = hacia(this.acel, ent.acel || 0, 3, 8);
+    // Embrague: con el dedo en L, la palanca va adonde la lleva el dedo (se suelta de a poco deslizando).
+    // Si se levanta el dedo de golpe, la palanca salta (se "larga" el embrague: en 1ª sin gas, se planta).
+    // Con el teclado no se puede dosificar: al soltar la tecla vuelve sola en ~1,2 s.
+    if (ent.palanca != null) { this.emb = hacia(this.emb, ent.palanca, 6, 12); this.deTeclado = false; }
+    else if (ent.embrague) { this.emb = hacia(this.emb, 0, 0, 9); this.deTeclado = true; }
+    else this.emb = hacia(this.emb, 1, this.deTeclado ? 0.8 : 7, 9);
+    this.frenoD = hacia(this.frenoD, ent.frenoD ? 1 : 0, 5, 8);
+    this.frenoT = hacia(this.frenoT, ent.frenoT ? 1 : 0, 5, 8);
+    this._pedidos(dt);
+
+    // --- burro de arranque
+    if (this.arrancando > 0) {
+      this.arrancando -= dt;
+      this.we = Math.max(this.we, 300 * RPS);
+      if (this.arrancando <= 0) { this.motor = true; this.we = RALENTI * RPS; }
+    }
+
+    // --- par del motor
+    const rpm = this.rpm;
+    let puño = 1 - (1 - this.acel) ** 2.5;   // el puño abre mucho al principio (como la mariposa de verdad)
+    if (this.motor) puño = Math.max(puño, Math.min(0.25, Math.max(0, 0.08 + (RALENTI - rpm) * 0.0005)));  // ralentí
+    let te = this.motor && rpm < CORTE ? puño * parLleno(rpm) : 0;
+    te -= rozamiento(rpm) * (this.we > 0 ? 1 : 0);
+
+    // --- lo que frena a la moto (N): rodadura, aire y frenos
+    const frenos = Math.min(AGARRE, FRENO_DEL * this.frenoD + FRENO_TRAS * this.frenoT);
+    const resiste = this.v > 0.01 ? MASA * (0.015 * G + frenos) + 0.5 * 1.2 * 0.55 * this.v * this.v : 0;
+
+    // --- embrague: trabado (motor y rueda giran juntos) o patinando
+    const k = this.relacion() / R;            // rad/s del cigüeñal por m/s
+    const cap = EMBRAGUE_MAX * Math.max(0, Math.min(1, (this.emb - 0.2) / 0.8)) ** 2.5;   // zona de fricción larga: se puede dosificar
+    let tc = 0;                               // par que pasa por el embrague (Nm, lado motor)
+    if (k > 0 && this.trabado) {
+      const masaEf = MASA + I_MOTOR * k * k;
+      const a = (te * k * RENDIMIENTO - resiste) / masaEf;
+      tc = te - I_MOTOR * a * k;
+      if (Math.abs(tc) > cap) this.trabado = false;
+      else {
+        this.v = Math.max(0, this.v + a * dt);
+        this.we = this.v * k;
+      }
+    }
+    if (!(k > 0 && this.trabado)) {
+      const dif = this.we - this.v * k;
+      tc = k > 0 ? Math.sign(dif) * cap : 0;
+      this.we = Math.max(0, this.we + (te - tc) / I_MOTOR * dt);
+      const a = (tc * k * RENDIMIENTO - resiste) / MASA;
+      this.v = Math.max(0, this.v + a * dt);
+      // si en este paso se igualaron, agarra
+      if (k > 0 && cap > 0 && Math.sign(this.we - this.v * k) !== Math.sign(dif)) {
+        this.trabado = true; this.we = this.v * k;
+      }
+    }
+    if (this.motor && this.rpm < 700 && this.arrancando <= 0) {
+      this.motor = false; this.plantada++; this.aviso = 'Se plantó el motor: START para arrancar';
+    }
+    if (!this.motor && this.arrancando <= 0 && k === 0) this.we = Math.max(0, this.we - 200 * dt);
+
+    // --- dirección
+    const quiere = ent.eje != null ? ent.eje : (ent.der ? 1 : 0) - (ent.izq ? 1 : 0);
+    const rapido = 4 + 2 * Math.min(this.v / 5, 1);
+    this.giro += Math.max(-1, Math.min(1, (quiere - this.giro))) * Math.min(1, rapido * dt);
+    const radio = Math.max(RADIO_MIN, this.v * this.v / (G * Math.tan(inclMax(this.v))));
+    const curva = this.giro / radio;
+    this.rumbo += this.v * curva * dt;
+    this.x += Math.cos(this.rumbo) * this.v * dt;
+    this.z += Math.sin(this.rumbo) * this.v * dt;
+
+    const inclQuiere = Math.atan(this.v * this.v * curva / G);
+    this.incl += (inclQuiere - this.incl) * Math.min(1, 6 * dt);
+    this.ruedas += this.v * dt / 0.25;
+  }
+
+  // Punto del piso bajo la punta de la rueda de adelante.
+  puntaDelantera() {
+    return [this.x + Math.cos(this.rumbo) * RUEDA_DEL, this.z + Math.sin(this.rumbo) * RUEDA_DEL];
+  }
+}

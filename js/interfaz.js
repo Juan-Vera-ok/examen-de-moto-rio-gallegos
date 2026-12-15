@@ -1,0 +1,142 @@
+// Mandos en pantalla al estilo de una consola portátil, repartidos como en una moto de verdad:
+//   L = embrague (mano izquierda: deslizar ↓ suelta de a poco)   R = freno delantero (mano derecha)
+//   ▲▼ al lado del rombo = pedal de cambios (los toca el pulgar derecho al soltar el gas) ACEL = puño del acelerador (mano derecha)
+//   cruceta ◀▶ y palanca = manubrio (así el pulgar izquierdo queda para L y doblar)        FRENO = freno trasero (pie derecho)
+//   START = arranque                        CÁM y LÍNEA = cámara y línea del recorrido
+// Y el teclado en la compu.
+
+const est = {
+  acel: 0, palanca: null, frenoD: false, frenoT: false, izq: false, der: false, eje: null,
+  cambios: 0,      // toques del pedal de cambios que todavía no se usaron (+ sube, - baja)
+  arranque: false, // se apretó START
+};
+const tec = { acel: false, embrague: false, frenoD: false, frenoT: false, izq: false, der: false };
+
+// Sigue a un dedo mientras se arrastra; mover recibe (x, y) de -1 a 1 dentro del elemento.
+function seguirDedo(el, mover, soltar, empezar) {
+  let dedo = null;
+  const pos = e => { const r = el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1]; };
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); dedo = e.pointerId; try { el.setPointerCapture(dedo); } catch { }
+    empezar?.(...pos(e)); mover(...pos(e));
+    sonidoListo?.();
+  });
+  el.addEventListener('pointermove', e => { if (e.pointerId === dedo) mover(...pos(e)); });
+  const fin = e => { if (e.pointerId === dedo) { dedo = null; soltar(); } };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, fin);
+}
+function mantener(id, clave) {
+  const b = document.getElementById(id);
+  seguirDedo(b, () => { est[clave] = true; b.classList.add('apretado'); }, () => { est[clave] = false; b.classList.remove('apretado'); });
+}
+
+let sonidoListo = null;
+export function armarMandos({ camara, linea, primerToque }) {
+  sonidoListo = primerToque;
+
+  // Cruceta: ◀ ▶ doblan mientras se mantienen.
+  const cruceta = document.getElementById('cruceta');
+  const fl = n => cruceta.querySelector('.flecha.' + n);
+  seguirDedo(cruceta, (x, y) => {
+    est.izq = x < -0.2; est.der = x > 0.2;
+    fl('izq').classList.toggle('apretada', est.izq); fl('der').classList.toggle('apretada', est.der);
+  }, () => { est.izq = est.der = false; fl('izq').classList.remove('apretada'); fl('der').classList.remove('apretada'); });
+
+  // Pedal de cambios: un toque, un cambio.
+  for (const [id, p] of [['b-sube', 1], ['b-baja', -1]]) {
+    const b = document.getElementById(id);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); est.cambios += p; navigator.vibrate?.(15); b.classList.add('apretado'); primerToque?.(); });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => b.classList.remove('apretado'));
+  }
+
+  // Palanca: dobla de a poco según cuánto se la corre.
+  const palanca = document.getElementById('palanca'), perilla = palanca.querySelector('.perilla');
+  seguirDedo(palanca, (x, y) => {
+    const l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1;
+    x *= k; y *= k;
+    est.eje = Math.abs(x) < 0.08 ? 0 : x;
+    perilla.style.transform = `translate(calc(-50% + ${x * 40}%), calc(-50% + ${y * 40}%))`;
+  }, () => { est.eje = null; perilla.style.transform = ''; });
+
+  // Acelerador: al tocar abre un 25 %; deslizando el dedo hacia arriba abre más y hacia abajo cierra (como girar el puño).
+  const acel = document.getElementById('b-acel'), relleno = acel.querySelector('.relleno');
+  let y0 = 0, base = 0.25;
+  seguirDedo(acel, (x, y) => {
+    est.acel = Math.max(0.05, Math.min(1, base + (y0 - y) * 0.9));
+    relleno.style.height = Math.round(est.acel * 100) + '%';
+    acel.classList.add('apretado');
+  }, () => { est.acel = 0; relleno.style.height = '0%'; acel.classList.remove('apretado'); }, (x, y) => { y0 = y; });
+
+  mantener('b-freno', 'frenoT');
+  // Embrague (L): al tocar se aprieta la palanca entera; deslizando el dedo hacia abajo se la va
+  // soltando de a poco (zona de fricción). Si se levanta el dedo de golpe, se larga el embrague.
+  const bl = document.getElementById('b-l'), rl = bl.querySelector('.relleno');
+  let ly0 = 0;
+  seguirDedo(bl, (x, y) => {
+    est.palanca = Math.max(0, Math.min(1, (y - ly0) / 3.2));
+    rl.style.width = Math.round((1 - est.palanca) * 100) + '%';
+    bl.classList.add('apretado');
+  }, () => { est.palanca = null; rl.style.width = '0%'; bl.classList.remove('apretado'); }, (x, y) => { ly0 = y; });
+  mantener('b-r', 'frenoD');
+  document.getElementById('b-start').addEventListener('pointerdown', e => { e.preventDefault(); est.arranque = true; primerToque?.(); });
+  document.getElementById('b-camara').addEventListener('pointerdown', e => { e.preventDefault(); camara(); });
+  document.getElementById('b-linea').addEventListener('pointerdown', e => { e.preventDefault(); linea(); });
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('dblclick', e => e.preventDefault());
+
+  // Teclado: W/↑ acelera, S/↓ freno trasero, Espacio freno delantero, Shift embrague,
+  // E/Q sube/baja cambio, A/D o ←/→ doblan, Enter arranca, C cámara, L línea.
+  const teclas = {
+    ArrowUp: 'acel', KeyW: 'acel', ArrowDown: 'frenoT', KeyS: 'frenoT', Space: 'frenoD',
+    ShiftLeft: 'embrague', ShiftRight: 'embrague', ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der',
+  };
+  addEventListener('keydown', e => {
+    primerToque?.();
+    if (teclas[e.code]) { tec[teclas[e.code]] = true; e.preventDefault(); }
+    if (e.repeat) return;
+    if (e.code === 'KeyE') est.cambios++;
+    if (e.code === 'KeyQ') est.cambios--;
+    if (e.code === 'Enter') est.arranque = true;
+    if (e.code === 'KeyC') camara();
+    if (e.code === 'KeyL') linea();
+  });
+  addEventListener('keyup', e => { if (teclas[e.code]) tec[teclas[e.code]] = false; });
+  addEventListener('blur', () => { for (const k in tec) tec[k] = false; });
+}
+
+// Lo que se pide en este paso. Los toques del pedal y el arranque se entregan una sola vez.
+export function leerEntrada() {
+  const e = {
+    acel: Math.max(est.acel, tec.acel ? 1 : 0), palanca: est.palanca, embrague: tec.embrague,
+    frenoD: est.frenoD || tec.frenoD, frenoT: est.frenoT || tec.frenoT,
+    izq: est.izq || tec.izq, der: est.der || tec.der, eje: est.eje,
+    cambios: est.cambios, arranque: est.arranque,
+  };
+  est.cambios = 0; est.arranque = false;
+  return e;
+}
+
+let cartelHasta = 0;
+export function cartel(texto, ahora, dura = 2.2) {
+  const c = document.getElementById('cartel');
+  if (c.textContent !== texto) c.textContent = texto;
+  c.classList.toggle('largo', texto.length > 40);
+  c.classList.add('visible');
+  cartelHasta = ahora + dura;
+}
+
+// Tablero: marcha, velocidad y cuentavueltas.
+export function tablero(ahora, moto, rojo, corte) {
+  if (ahora > cartelHasta) document.getElementById('cartel').classList.remove('visible');
+  document.getElementById('velocidad').textContent = Math.round(moto.v * 3.6);
+  const m = document.getElementById('marcha');
+  m.textContent = moto.nombreMarcha;
+  m.classList.toggle('neutro', moto.enPuntoMuerto);
+  const rpm = moto.rpm;
+  const barra = document.getElementById('rpm-barra');
+  barra.style.width = Math.min(100, rpm / corte * 100) + '%';
+  barra.classList.toggle('rojo', rpm > rojo);
+  document.getElementById('rpm-texto').textContent = moto.motor ? Math.round(rpm / 100) * 100 + ' rpm' : 'APAGADO';
+  document.getElementById('emb').classList.toggle('prendido', moto.emb < 0.5);
+  document.getElementById('b-start').classList.toggle('llama', !moto.motor);
+}

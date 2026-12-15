@@ -1,0 +1,120 @@
+// Recorrido del examen práctico de moto (plano del director, 15 dic 2026).
+// Coordenadas en metros: x de 0 (izquierda del plano) a 90 (derecha), z de 0 (arriba) a 11 (abajo).
+// Para mover un cono, cambiar acá: el resto del juego lo lee de este archivo.
+
+export const LARGO = 90;
+export const ANCHO = 11;
+export const MITAD = ANCHO / 2;          // línea que separa los dos carriles
+export const Z_ARRIBA = 3.5;             // por dónde se va en el carril de arriba (C)
+export const Z_ABAJO = 8.5;              // por dónde se va en el carril de abajo (D)
+
+// Salida: carril de arriba, con los 7 m libres a la derecha (la moto mira hacia la izquierda).
+// a 12 m del primer cono del zigzag (director, 15 dic: "mucho más cerca, pero a una distancia prudente")
+export const SALIDA = { x: 39.5 + 12, z: Z_ARRIBA, rumbo: Math.PI };  // rumbo: ángulo en el piso, 0 = hacia +x
+
+// Zigzag del tramo C: tres conos en línea, separados 7 m; se pasan alternando 1,5 m de cada lado (3 m).
+export const ZIGZAG = [39.5, 32.5, 25.5];
+export const ZIGZAG_DESVIO = 1.5;
+
+// Vuelta en U: se gira alrededor de este punto.
+export const U_CENTRO = { x: 5, z: 6 };
+export const U_RADIO = 2.5;
+
+// Tramo D: a fondo y frenada de emergencia. La rueda de adelante queda al ras de la línea, sin pasarse.
+export const FRENADA_X = 56;
+export const FRENADA_TOLERANCIA = 1.0;   // metros antes de la línea que todavía valen (a confirmar)
+
+// Tramo F: pasillo de pelotitas alrededor de una columna de conos.
+export const F_COLUMNA_X = 69;
+export const F_SUBE_Z = 6.9;             // por dónde se pasa por arriba de la columna
+
+// Llegada: frenar entre dos conos a 1,30 m, con la rueda de adelante sobre la franja de 0,50 m.
+export const LLEGADA = { x: 88.5, z1: 7.6, z2: 8.9, franja: 0.5 };
+
+// El final: dos ochos sin apoyar el pie (director, 15 dic). Van arriba del plano (donde en su imagen
+// está el texto, a la derecha del piloto cuando sale) y al fondo, arriba de la vuelta en U, a lo largo:
+// dos vueltas que se tocan en el medio, cada una alrededor de un cono. c1 es la de la izquierda.
+// r es el radio del camino; los conos de cada vuelta van en ronda (radio `cono`) y se pasa por afuera.
+// afuera: hasta dónde llega el ocho desde cada centro (para el recuadro y los límites).
+export const OCHO = { c1: [3.5, -5.5], c2: [15, -5.5], r: 3.6, cono: 2.3, conosPorVuelta: 6, afuera: 4.6, vueltas: 2 };
+
+export const CONOS = [
+  // vuelta en U: borde de arriba, borde izquierdo y borde de abajo
+  ...[8, 11, 14, 17, 20].map(x => [x, 0.6]),
+  [0.6, 1.5], [0.6, 3.5], [0.6, 7.5], [0.6, 9.5],
+  ...[1.5, 4.5, 7.5, 10.5].map(x => [x, 10.4]),
+  [U_CENTRO.x, U_CENTRO.z],
+  // zigzag
+  ...ZIGZAG.map(x => [x, Z_ARRIBA]),
+  // frenada del tramo D: fila sobre el borde que termina en la línea
+  ...[50, 52, 54, FRENADA_X].map(x => [x, 10.4]),
+  // columna del tramo F
+  ...[7.55, 8.35, 9.15, 9.95].map(z => [F_COLUMNA_X, z]),
+  // llegada
+  [LLEGADA.x, LLEGADA.z1], [LLEGADA.x, LLEGADA.z2],
+  // los dos ochos: una ronda de conos en cada vuelta, que se rodea por afuera
+  ...[OCHO.c1, OCHO.c2].flatMap(([cx, cz]) => Array.from({ length: OCHO.conosPorVuelta }, (_, i) => {
+    const a = 2 * Math.PI * i / OCHO.conosPorVuelta; return [cx + OCHO.cono * Math.cos(a), cz + OCHO.cono * Math.sin(a)];
+  })),
+];
+
+export const PELOTITAS = [
+  [63, 7.8], [63, 9.2],          // entrada al pasillo
+  [F_COLUMNA_X, 6.45],           // por arriba de la columna
+  [75, 7.8], [75, 9.2],          // salida del pasillo
+];
+
+// La línea del recorrido (la flecha del plano), como lista de puntos [x, z].
+export function linea() {
+  const p = [];
+  for (let x = SALIDA.x; x > 43; x -= 1) p.push([x, Z_ARRIBA]);
+  for (let x = 43; x >= 22; x -= 0.25) {
+    const k = Math.cos(Math.PI * (x - ZIGZAG[0]) / 7);
+    p.push([x, Z_ARRIBA + ZIGZAG_DESVIO * k]);
+  }
+  for (let x = 21; x > U_CENTRO.x; x -= 1) p.push([x, Z_ARRIBA]);
+  for (let a = 0; a <= 180; a += 6) {
+    const r = a * Math.PI / 180;
+    p.push([U_CENTRO.x - U_RADIO * Math.sin(r), U_CENTRO.z - U_RADIO * Math.cos(r)]);
+  }
+  for (let x = U_CENTRO.x + 1; x <= 62; x += 1) p.push([x, Z_ABAJO]);
+  for (let x = 62; x <= 76; x += 0.25) {
+    const t = (x - 62) / 14;  // sube por arriba de la columna y vuelve
+    p.push([x, Z_ABAJO - (Z_ABAJO - F_SUBE_Z) * Math.sin(Math.PI * t) ** 2]);
+  }
+  const zl = (LLEGADA.z1 + LLEGADA.z2) / 2;
+  for (let x = 77; x <= LLEGADA.x; x += 1) p.push([x, Z_ABAJO + (zl - Z_ABAJO) * (x - 77) / (LLEGADA.x - 77)]);
+  // de la franja dobla a la izquierda, sube por al lado de la salida y vuelve por arriba del plano
+  // hasta el fondo, donde entra al ocho por abajo de la vuelta de la derecha
+  const sube = 91, rg = sube - (LLEGADA.x + 0.3), [c2x, c2z] = OCHO.c2, va = c2z + OCHO.r;
+  for (let f = 0; f <= Math.PI / 2; f += 0.1) p.push([LLEGADA.x + 0.3 + rg * Math.sin(f), zl - rg + rg * Math.cos(f)]);
+  for (let z = zl - rg - 0.5; z > va + 2; z -= 0.5) p.push([sube, z]);
+  for (let f = 0; f <= Math.PI / 2; f += 0.1) p.push([sube - 2 + 2 * Math.cos(f), va + 2 - 2 * Math.sin(f)]);
+  for (let x = sube - 3; x > c2x; x -= 1) p.push([x, va]);
+  // dos vueltas por afuera de los conos, unidas por dos rectas que se cruzan en el medio (M);
+  // b es el ángulo donde la recta toca cada vuelta
+  const vuelta = ([cx, cz], a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) / 0.08); for (let i = 1; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; p.push([cx + OCHO.r * Math.cos(a), cz + OCHO.r * Math.sin(a)]); } };
+  const recta = (q) => { const [x0, z0] = p[p.length - 1], n = Math.ceil(Math.hypot(q[0] - x0, q[1] - z0) / 0.3); for (let i = 1; i <= n; i++) p.push([x0 + (q[0] - x0) * i / n, z0 + (q[1] - z0) * i / n]); };
+  const en = ([cx, cz], a) => [cx + OCHO.r * Math.cos(a), cz + OCHO.r * Math.sin(a)];
+  const b = Math.acos(OCHO.r / ((OCHO.c2[0] - OCHO.c1[0]) / 2));
+  vuelta(OCHO.c2, Math.PI / 2, Math.PI - b);
+  for (let k = 0; k < OCHO.vueltas; k++) {
+    recta(en(OCHO.c1, -b));
+    vuelta(OCHO.c1, -b, b - 2 * Math.PI);
+    recta(en(OCHO.c2, Math.PI + b));
+    vuelta(OCHO.c2, Math.PI + b, 3 * Math.PI - b);
+  }
+  recta(en(OCHO.c1, -b));
+  return p;
+}
+
+// Carteles por tramo: desde qué punto de la línea (índice aproximado por posición) se muestra cada uno.
+export const TRAMOS = [
+  { nombre: 'Dos ochos sin apoyar el pie', dentro: (x, z) => z < -0.3 },
+  { nombre: 'Recta', dentro: (x, z) => z < MITAD && x > 43 },
+  { nombre: 'Zigzag', dentro: (x, z) => z < MITAD && x <= 43 && x > 22 },
+  { nombre: 'Vuelta en U', dentro: (x, z) => x <= 12 },
+  { nombre: 'A fondo y frená en los conos', dentro: (x, z) => z >= MITAD && x > 12 && x <= 58 },
+  { nombre: 'Pasillo de pelotitas', dentro: (x, z) => z >= MITAD - 1 && x > 58 && x <= 78 },
+  { nombre: 'Frená en la franja', dentro: (x, z) => x > 78 && z >= MITAD - 1 },
+];
