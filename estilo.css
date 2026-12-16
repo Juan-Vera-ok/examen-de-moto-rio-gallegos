@@ -34,7 +34,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #20262b; col
 .gatillo.izq { left: max(8px, env(safe-area-inset-left)); border-radius: 26px 10px 10px 10px; border-color: #ffbf3a90; }
 .gatillo.der { right: max(8px, env(safe-area-inset-right)); border-radius: 10px 26px 10px 10px; border-color: #ff707090; }
 .gatillo.apretado { background: #ffffff30; }
-.start { position: fixed; bottom: max(34px, calc(env(safe-area-inset-bottom) + 30px)); left: 50%; transform: translateX(-50%);
+.start { position: fixed; bottom: max(42px, calc(env(safe-area-inset-bottom) + 38px)); left: 50%; transform: translateX(-50%);
   font: 800 12px system-ui, sans-serif; letter-spacing: .5px; color: #fff; background: #1b1f24c0; border: 1px solid #ffffff50;
   border-radius: 20px; padding: 7px 16px; z-index: 2; }
 .start.llama { background: #c8343499; border-color: #ff9090; animation: late 0.9s infinite; }
@@ -141,9 +141,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #20262b; col
 
 #girar { display: flex; } }
 
-#aviso { position: fixed; bottom: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; opacity: .55;
-  white-space: nowrap; pointer-events: none; text-align: center; line-height: 1.4; }
-#aviso a { color: inherit; pointer-events: auto; padding: 4px 2px; }
+#aviso { position: fixed; bottom: 3px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #f2f5f7;
+  background: rgba(16, 20, 24, .78); border-radius: 8px; padding: 3px 10px; text-shadow: 0 1px 2px #000;
+  white-space: nowrap; pointer-events: none; text-align: center; line-height: 1.45; }
+#aviso a { color: #9fd0ff; pointer-events: auto; padding: 4px 2px; }
 #cargando { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: #20262b; font-size: 22px; z-index: 5; }
 #cargando.listo { display: none; }
