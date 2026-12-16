@@ -37,6 +37,35 @@ const RPS = Math.PI / 30;      // rpm -> rad/s
 // Motoneta automática (hasta 150 cc; director, 15 dic): sin embrague ni cambios. Transmisión variable (CVT): la
 // relación se acomoda sola para que el motor gire alto acelerando y bajo andando tranquilo. Embrague centrífugo:
 // suelto en ralentí, empieza a agarrar a ~2800 rpm y patina a poca velocidad (por eso no se planta).
+// Moto semiautomática "tipo Wave" (110 cc; Mauri, 15 dic: "hay motos que tienen cambios todos para arriba"): cuatro
+// marchas en fila N-1-2-3-4 (▲ sube, ▼ baja) y embrague centrífugo: no hay palanca de embrague; al pisar el pedal de
+// cambios se desembraga solo un momento. Con el motor en ralentí no tira, así que no se planta.
+// Moto grande (director, 15 dic: "que sea mucho más potente, como una de mucha cilindrada"): una naked de 900 cc de
+// cuatro cilindros como la Kawasaki Z900 (ficha: 125 CV, 98,6 Nm a 7700 rpm, 212 kg, 6 marchas, primaria 1,627 ×
+// final 44/15). Misma palanca 1-N-2-3-4-5-6 y embrague que la 150, pero con el triple de empuje: hay que dosificar.
+const GRANDE = {
+  marchas: ['1', 'N', '2', '3', '4', '5', '6'],
+  relacion: { '1': 2.692, '2': 2.059, '3': 1.65, '4': 1.409, '5': 1.222, '6': 1.034 },
+  primariaFinal: 1.627 * 2.933,
+  masa: 287,                 // kg: moto 212 + piloto 75
+  r: 0.31,                   // radio de la rueda trasera (180/55-17)
+  iMotor: 0.03,              // cigüeñal de cuatro cilindros
+  embMax: 160,               // Nm que aguanta el embrague suelto
+  ralenti: 1100, rojo: 10500, corte: 11200,
+  curva: [[0, 30], [1000, 45], [2000, 62], [4000, 78], [6000, 88], [7700, 98.6], [9500, 92], [10500, 85], [11500, 70]],
+  freno: 3,                  // freno motor: x3 el de la 150
+  aire: 0.5,                 // m²·Cd con el piloto
+};
+const SEMI = {
+  marchas: ['N', '1', '2', '3', '4'],
+  relacion: { '1': 2.615, '2': 1.555, '3': 1.136, '4': 0.916 },
+  primariaFinal: 10.6,       // 4ª: ~90 km/h a 8000 rpm, como una Wave 110
+  masa: 173,                 // kg: moto 98 + piloto 75
+  par: 0.68,                 // un 110 tiene ~2/3 del par del 150
+  agarra: 1900, pleno: 3200, // rpm: el centrífugo empieza a agarrar y agarra del todo
+  embMax: 26,
+  pedal: 0.2,                // s que queda desembragada al pisar el cambio
+};
 const AUTO = {
   masa: 185,                 // kg: motoneta 110 + piloto 75
   r: 0.25,                   // radio de la rueda (m)
@@ -50,29 +79,39 @@ const AUTO = {
 
 // Par a fondo según las rpm (Nm), curva de un monocilíndrico de 150 cc.
 const CURVA = [[0, 4], [1000, 6], [3000, 11], [6500, 13], [8500, 12], [10000, 9.5], [11000, 6]];
-function parLleno(rpm) {
-  for (let i = 1; i < CURVA.length; i++) {
-    if (rpm <= CURVA[i][0]) {
-      const [a, ta] = CURVA[i - 1], [b, tb] = CURVA[i];
+function parLleno(rpm, curva = CURVA) {
+  for (let i = 1; i < curva.length; i++) {
+    if (rpm <= curva[i][0]) {
+      const [a, ta] = curva[i - 1], [b, tb] = curva[i];
       return ta + (tb - ta) * (rpm - a) / (b - a);
     }
   }
-  return 6;
+  return curva[curva.length - 1][1] * 0.5;
 }
 const rozamiento = rpm => 0.6 + 0.00025 * rpm;   // lo que frena el propio motor (Nm)
 
 export class Moto {
-  constructor(x, z, rumbo, automatica = false) {
+  constructor(x, z, rumbo, tipo = 'cambios') {
     this.x = x; this.z = z; this.rumbo = rumbo;
-    this.automatica = automatica;   // motoneta: sin embrague ni cambios (ver AUTO)
+    if (tipo === true) tipo = 'auto';
+    this.tipo = tipo;               // 'cambios' (embrague y 5 marchas), 'semi' (tipo Wave) o 'auto' (motoneta)
+    this.automatica = tipo === 'auto';   // motoneta: sin embrague ni cambios (ver AUTO)
+    this.semi = tipo === 'semi';         // cambios sin embrague (ver SEMI)
+    this.grande = tipo === 'grande';     // 900 cc (ver GRANDE)
+    this.ralenti = this.grande ? GRANDE.ralenti : RALENTI;
+    this.rojo = this.grande ? GRANDE.rojo : ROJO;
+    this.corte = this.grande ? GRANDE.corte : CORTE;
+    this.radio = this.grande ? GRANDE.r : R;
+    this.iMotor = this.grande ? GRANDE.iMotor : I_MOTOR;
+    this.pisando = 0;               // semi: segundos que sigue desembragada por el pedal
     this.kAuto = AUTO.kMax;         // relación actual de la CVT
     this.v = 0;           // m/s, nunca negativa (no hay marcha atrás)
     this.giro = 0;        // -1 a 1, suavizado
     this.incl = 0;        // inclinación que se ve (rad, + = hacia la derecha)
     this.ruedas = 0;      // ángulo de giro de las ruedas
-    this.marcha = 1;      // índice en MARCHAS: arranca en punto muerto
+    this.marcha = this.marchas.indexOf('N');   // índice en la lista de marchas: arranca en punto muerto
     this.motor = true;    // encendido
-    this.we = RALENTI * RPS;  // velocidad del cigüeñal (rad/s)
+    this.we = this.ralenti * RPS;  // velocidad del cigüeñal (rad/s)
     this.emb = 1;         // embrague: 0 apretado, 1 suelto
     this.acel = 0;        // puño del acelerador 0..1
     this.frenoD = 0; this.frenoT = 0;   // 0..1
@@ -88,26 +127,40 @@ export class Moto {
   }
 
   get rpm() { return this.we / RPS; }
-  get nombreMarcha() { return this.automatica ? 'A' : MARCHAS[this.marcha]; }
-  get enPuntoMuerto() { return !this.automatica && MARCHAS[this.marcha] === 'N'; }
-  relacion() { return this.enPuntoMuerto ? 0 : RELACION[MARCHAS[this.marcha]] * PRIMARIA_FINAL; }
+  get marchas() { return this.semi ? SEMI.marchas : this.grande ? GRANDE.marchas : MARCHAS; }
+  get sinEmbrague() { return this.automatica || this.semi; }
+  get nombreMarcha() { return this.automatica ? 'A' : this.marchas[this.marcha]; }
+  get enPuntoMuerto() { return !this.automatica && this.marchas[this.marcha] === 'N'; }
+  relacion() {
+    if (this.enPuntoMuerto) return 0;
+    const m = this.marchas[this.marcha];
+    return this.semi ? SEMI.relacion[m] * SEMI.primariaFinal : this.grande ? GRANDE.relacion[m] * GRANDE.primariaFinal : RELACION[m] * PRIMARIA_FINAL;
+  }
 
   // Pedal de cambios: +1 sube, -1 baja. Sin embrague no entra (así se aprende el hábito), pero
   // el pedido espera un cuarto de segundo: se puede apretar el embrague y el pedal casi a la vez.
   // Como en una moto real, de 1ª se sube directo a 2ª y de 2ª se baja directo a 1ª; el punto
   // muerto ("medio cambio") se encuentra subiendo desde 1ª con la moto parada, o bajando de 2ª parado.
-  cambiar(d) { if (!this.automatica) { this.pedidoCambio = d; this.esperaCambio = 0.25; } }
+  cambiar(d) {
+    if (this.automatica) return;
+    if (this.semi) {   // el pedal desembraga solo: el cambio entra siempre, en fila
+      this.marcha = Math.max(0, Math.min(SEMI.marchas.length - 1, this.marcha + d));
+      this.pisando = SEMI.pedal; this.trabado = false;
+      return;
+    }
+    this.pedidoCambio = d; this.esperaCambio = 0.25;
+  }
   arrancar() { this.esperaArranque = 0.3; }
 
   _cambiar(d) {
-    const m = MARCHAS[this.marcha], parada = this.v < 0.3;
+    const M = this.marchas, m = M[this.marcha], parada = this.v < 0.3;
     let n;
     if (m === '1' && d > 0) n = parada ? 'N' : '2';
     else if (m === '2' && d < 0) n = parada ? 'N' : '1';
     else if (m === 'N') n = d > 0 ? '2' : '1';
-    else n = MARCHAS[Math.max(0, Math.min(MARCHAS.length - 1, this.marcha + d))];
+    else n = M[Math.max(0, Math.min(M.length - 1, this.marcha + d))];
     if (m === '1' && d < 0) return;   // 1ª es la de más abajo
-    this.marcha = MARCHAS.indexOf(n); this.trabado = false;
+    this.marcha = M.indexOf(n); this.trabado = false;
   }
 
   _pedidos(dt) {
@@ -144,25 +197,25 @@ export class Moto {
     if (this.arrancando > 0) {
       this.arrancando -= dt;
       this.we = Math.max(this.we, 300 * RPS);
-      if (this.arrancando <= 0) { this.motor = true; this.we = RALENTI * RPS; }
+      if (this.arrancando <= 0) { this.motor = true; this.we = this.ralenti * RPS; }
     }
 
     // --- par del motor
     const rpm = this.rpm;
     let puño = 1 - (1 - this.acel) ** 2.5;   // el puño abre mucho al principio (como la mariposa de verdad)
-    if (this.motor) puño = Math.max(puño, Math.min(0.25, Math.max(0, 0.08 + (RALENTI - rpm) * 0.0005)));  // ralentí
-    let te = this.motor && rpm < CORTE ? puño * parLleno(rpm) : 0;
+    if (this.motor) puño = Math.max(puño, Math.min(0.25, Math.max(0, (this.grande ? 0.03 : 0.08) + (this.ralenti - rpm) * 0.0005)));  // ralentí
+    let te = this.motor && rpm < this.corte ? puño * (this.grande ? parLleno(rpm, GRANDE.curva) : parLleno(rpm) * (this.semi ? SEMI.par : 1)) : 0;
     // La curva de par ya es lo que entrega neto (medido en el banco): el rozamiento interno solo se siente
     // como freno motor cuando se cierra el gas. Antes se restaba siempre y la moto andaba ~20 % menos.
-    te -= (1 - puño) * rozamiento(rpm) * (this.we > 0 ? 1 : 0);
+    te -= (1 - puño) * rozamiento(rpm) * (this.grande ? GRANDE.freno : 1) * (this.we > 0 ? 1 : 0);
 
     // --- lo que frena a la moto (N): rodadura, aire y frenos
     // La goma tiene un solo agarre: lo que se usa para doblar no está para frenar (círculo de fricción).
     const aLat = this.v * this.v * Math.abs(this.curva || 0);
     const frenos = Math.min(Math.sqrt(Math.max(0, AGARRE * AGARRE - aLat * aLat)), FRENO_DEL * this.frenoD + FRENO_TRAS * this.frenoT);
-    const masa = this.automatica ? AUTO.masa : MASA;
+    const masa = this.automatica ? AUTO.masa : this.semi ? SEMI.masa : this.grande ? GRANDE.masa : MASA;
     // doblando se pierde velocidad: la goma deformada de costado frena (ROCE_CURVA)
-    const resiste = this.v > 0.01 ? masa * (0.015 * G + frenos + ROCE_CURVA * aLat) + 0.5 * 1.2 * 0.43 * this.v * this.v : 0;
+    const resiste = this.v > 0.01 ? masa * (0.015 * G + frenos + ROCE_CURVA * aLat) + 0.5 * 1.2 * (this.grande ? GRANDE.aire : 0.43) * this.v * this.v : 0;
 
     // --- embrague: trabado (motor y rueda giran juntos) o patinando
     let k, cap;
@@ -173,15 +226,19 @@ export class Moto {
       k = this.kAuto;
       // centrífugo: cuanto más gira el motor, más agarra (no depende del piloto)
       cap = AUTO.embMax * Math.max(0, Math.min(1, (rpm - AUTO.agarra) / (AUTO.pleno - AUTO.agarra))) ** 1.5;
+    } else if (this.semi) {
+      k = this.relacion() / this.radio;
+      this.pisando = Math.max(0, this.pisando - dt);
+      cap = this.pisando > 0 ? 0 : SEMI.embMax * Math.max(0, Math.min(1, (rpm - SEMI.agarra) / (SEMI.pleno - SEMI.agarra))) ** 1.5;
     } else {
-      k = this.relacion() / R;            // rad/s del cigüeñal por m/s
-      cap = EMBRAGUE_MAX * Math.max(0, Math.min(1, (this.emb - 0.2) / 0.8)) ** 2.5;   // zona de fricción larga: se puede dosificar
+      k = this.relacion() / this.radio;   // rad/s del cigüeñal por m/s
+      cap = (this.grande ? GRANDE.embMax : EMBRAGUE_MAX) * Math.max(0, Math.min(1, (this.emb - 0.2) / 0.8)) ** 2.5;   // zona de fricción larga: se puede dosificar
     }
     let tc = 0;                               // par que pasa por el embrague (Nm, lado motor)
     if (k > 0 && this.trabado) {
-      const masaEf = masa + I_MOTOR * k * k;
+      const masaEf = masa + this.iMotor * k * k;
       const a = (te * k * (this.automatica ? AUTO.rendimiento : RENDIMIENTO) - resiste) / masaEf;
-      tc = te - I_MOTOR * a * k;
+      tc = te - this.iMotor * a * k;
       if (Math.abs(tc) > cap) this.trabado = false;
       else {
         this.v = Math.max(0, this.v + a * dt);
@@ -189,17 +246,19 @@ export class Moto {
       }
     }
     if (!(k > 0 && this.trabado)) {
-      const dif = this.we - this.v * k;
-      tc = k > 0 ? Math.sign(dif) * cap : 0;
-      this.we = Math.max(0, this.we + (te - tc) / I_MOTOR * dt);
+      // recién destrabado van juntos (dif 0): patina hacia donde empuja el motor (antes daba 0 y se volvía a trabar
+      // en el mismo paso, así que con el embrague a medio soltar la moto no podía andar patinando)
+      const dif = this.we - this.v * k, lado = dif !== 0 ? Math.sign(dif) : Math.sign(te) || -1;
+      tc = k > 0 ? lado * cap : 0;
+      this.we = Math.max(0, this.we + (te - tc) / this.iMotor * dt);
       const a = (tc * k * (this.automatica ? AUTO.rendimiento : RENDIMIENTO) - resiste) / masa;
       this.v = Math.max(0, this.v + a * dt);
       // si en este paso se igualaron, agarra
-      if (k > 0 && cap > 0 && Math.sign(this.we - this.v * k) !== Math.sign(dif)) {
+      if (k > 0 && cap > 0 && Math.sign(this.we - this.v * k) !== lado) {
         this.trabado = true; this.we = this.v * k;
       }
     }
-    if (!this.automatica && this.motor && this.rpm < 700 && this.arrancando <= 0) {
+    if (!this.sinEmbrague && this.motor && this.rpm < 700 && this.arrancando <= 0) {
       this.motor = false; this.plantada++; this.aviso = 'Se plantó el motor: START para arrancar';
     }
     if (!this.motor && this.arrancando <= 0 && k === 0) this.we = Math.max(0, this.we - 200 * dt);

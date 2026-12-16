@@ -150,15 +150,35 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #20262b; col
 
 /* Elegir vehículo al entrar */
 #elegir { position: fixed; inset: 0; z-index: 60; display: none; flex-direction: column; align-items: center; justify-content: center;
-  gap: 14px; padding: 16px; background: rgba(24, 29, 34, 0.94); color: #eef; text-align: center; }
+  gap: 14px; padding: 16px; background: #181d22; color: #eef; text-align: center; }
 #elegir.visible { display: flex; }
 #elegir h1 { margin: 0; font-size: clamp(22px, 5vw, 34px); }
-#elegir .opciones { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
-#elegir button { min-width: 230px; padding: 18px 22px; border-radius: 16px; border: 2px solid #5fa8d3; background: #2b3540;
-  color: #fff; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
-#elegir button b { font-size: clamp(18px, 3.6vw, 24px); }
-#elegir button small { opacity: 0.8; font-size: 14px; }
-#elegir button:active { background: #35506a; }
+#elegir .opciones { display: flex; gap: 10px; justify-content: center; width: min(96vw, 900px); }
+#elegir .tarjeta { flex: 1 1 0; min-width: 0; padding: 8px 8px 10px; border-radius: 14px; border: 2px solid #5fa8d3; background: #2b3540;
+  color: #fff; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
+#elegir .tarjeta:active { background: #35506a; }
+#elegir .tarjeta img { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: #2a323a; border-radius: 8px; }
+#elegir .tarjeta b { font-size: clamp(14px, 2.4vw, 19px); line-height: 1.15; }
+#elegir .cc { white-space: nowrap; color: #f2c94c; }
+#elegir .tarjeta small span { white-space: nowrap; }
+#elegir .tarjeta small { opacity: 0.85; font-size: clamp(11px, 1.7vw, 13px); line-height: 1.3; }
+#elegir .potencia { align-self: stretch; height: 6px; border-radius: 3px; background: #3c4650; overflow: visible; position: relative; margin-top: 3px; }
+#elegir .potencia i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #5fd38a, #f2c94c); }
+#elegir .potencia.pasada i { background: linear-gradient(90deg, #5fd38a, #f2c94c 40%, #ff5a4e); box-shadow: 0 0 8px #ff5a4e; }
+#ficha { position: fixed; inset: 0; z-index: 61; background: #181d22; display: none; align-items: center; justify-content: center; gap: 14px; padding: 10px; }
+#ficha.visible { display: flex; }
+#ficha .vistas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: min(58vw, calc((100vh - 40px) * 1.45)); }
+#ficha figure { margin: 0; position: relative; }
+#ficha figure img { width: 100%; display: block; border-radius: 8px; aspect-ratio: 3 / 2; }
+#ficha figcaption { position: absolute; left: 6px; top: 4px; font-size: 11px; opacity: 0.75; }
+#ficha .datos { width: min(36vw, 320px); text-align: left; display: flex; flex-direction: column; gap: 6px; }
+#ficha h2 { margin: 0; font-size: clamp(20px, 3.4vw, 28px); }
+#ficha dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: clamp(12px, 2vw, 15px); }
+#ficha dt { opacity: 0.65; } #ficha dd { margin: 0; font-weight: bold; }
+#ficha .dice { margin: 0; font-size: clamp(11px, 1.8vw, 13px); opacity: 0.85; line-height: 1.35; }
+#ficha .botones { display: flex; gap: 8px; margin-top: 4px; }
+#ficha .botones button { flex: 1; padding: 11px 8px; border-radius: 12px; border: 2px solid #5fa8d3; background: #2b3540; color: #fff; font: inherit; font-weight: bold; cursor: pointer; }
+#ficha .botones .rendir { background: #2e7d4f; border-color: #5fd38a; }
 #elegir p { font-size: 12px; opacity: 0.6; margin: 0; }
 /* Motoneta automática: sin cambios ni embrague */
-body.automatica .cambios, body.automatica #emb, body.automatica #b-start { display: none; }
+body.automatica .cambios, body.sin-embrague #emb, body.sin-embrague #b-start { display: none; }

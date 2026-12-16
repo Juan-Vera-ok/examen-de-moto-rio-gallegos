@@ -1,0 +1,11 @@
+Model Information:
+* title:	Mid Poly Motorcycle (Honda titan 160)
+* source:	https://sketchfab.com/3d-models/mid-poly-motorcycle-honda-titan-160-d3c83ca58e86449b89b75d1986d57daf
+* author:	Crimson (https://sketchfab.com/Cr1mso0nn)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Mid Poly Motorcycle (Honda titan 160)" (https://sketchfab.com/3d-models/mid-poly-motorcycle-honda-titan-160-d3c83ca58e86449b89b75d1986d57daf) by Crimson (https://sketchfab.com/Cr1mso0nn) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

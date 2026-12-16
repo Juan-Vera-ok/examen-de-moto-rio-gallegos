@@ -11,12 +11,15 @@ const est = {
   arranque: false, // se apretó START
 };
 const tec = { acel: false, embrague: false, frenoD: false, frenoT: false, izq: false, der: false };
-// Motoneta automática: no hay embrague; L es el freno trasero (en las motonetas está en la mano izquierda).
-let automatica = false;
-export function ponerAutomatica(si) {
-  automatica = si;
-  document.body.classList.toggle('automatica', si);
-  document.querySelector('#b-l .txt').innerHTML = si ? 'L<small>freno trasero</small>' : 'L<small>embrague · deslizá ↓</small>';
+// Motoneta automática y moto tipo Wave: no hay palanca de embrague; L es el freno trasero (en la motoneta está en la
+// mano izquierda; en la Wave es el pedal derecho, pero en el celular queda mejor a la izquierda). La motoneta además
+// no tiene cambios ni START (arranca sola).
+let automatica = false;   // sin embrague (motoneta o semiautomática)
+export function ponerTipo(tipo) {
+  automatica = tipo !== 'cambios' && tipo !== 'grande';
+  document.body.classList.toggle('sin-embrague', automatica);
+  document.body.classList.toggle('automatica', tipo === 'auto');
+  document.querySelector('#b-l .txt').innerHTML = automatica ? 'L<small>freno trasero</small>' : 'L<small>embrague · deslizá ↓</small>';
 }
 
 // Sigue a un dedo mientras se arrastra; mover recibe (x, y) de -1 a 1 dentro del elemento.

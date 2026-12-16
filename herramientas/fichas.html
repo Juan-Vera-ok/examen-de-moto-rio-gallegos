@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- Fotos de las fichas de la pantalla de elegir: cada vehículo en vista frontal, superior, lateral izquierda e
+     isométrica SO, en proyección paralela y todos a la misma escala (se comparan los tamaños).
+     Uso: servir la carpeta del juego y abrir herramientas/fichas.html?tipo=cambios&vista=iso (lo saca foto.cjs). -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#2a323a}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../lib/three.module.js", "three/addons/": "../lib/jsm/" } }</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import { cargarVehiculo } from '../js/vehiculos.js';
+const P = new URLSearchParams(location.search), tipo = P.get('tipo') || 'cambios', vista = P.get('vista') || 'iso';
+const AN = 600, AL = 400, ANCHO = 2.5;            // metros que entran a lo ancho: igual para todas
+const render = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+render.setSize(AN, AL); render.setPixelRatio(1); render.setClearColor('#2a323a'); document.body.appendChild(render.domElement);
+const escena = new THREE.Scene();
+escena.add(new THREE.HemisphereLight('#ffffff', '#5a6066', 2.2));
+const sol = new THREE.DirectionalLight('#ffffff', 2.2); sol.position.set(3, 5, 4); escena.add(sol);
+const contra = new THREE.DirectionalLight('#ffffff', 0.8); contra.position.set(-3, 2, -4); escena.add(contra);
+cargarVehiculo(tipo).then(m => {
+  escena.add(m); m.updateMatrixWorld(true);
+  const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
+  const h = ANCHO * AL / AN, cam = new THREE.OrthographicCamera(-ANCHO / 2, ANCHO / 2, h / 2, -h / 2, 0.1, 50);
+  // el frente de la moto es +z y su lado izquierdo +x
+  const V = { frente: [[0, 0, 1], [0, 1, 0]], arriba: [[0, 1, 0], [-1, 0, 0]], izquierda: [[1, 0, 0], [0, 1, 0]],
+    iso: [[1, 1, 1], [0, 1, 0]] }[vista];
+  cam.position.copy(c).addScaledVector(new THREE.Vector3(...V[0]).normalize(), 10);
+  cam.up.set(...V[1]); cam.lookAt(c);
+  render.render(escena, cam);
+  document.title = 'OK';
+}, e => { document.title = 'ERROR ' + e; });
+</script></body></html>

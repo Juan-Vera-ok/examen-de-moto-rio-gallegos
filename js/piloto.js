@@ -15,7 +15,12 @@ const PULGAR = 0.4;                                     // rad: el pulgar cierra
 const INCLINA = 1.12;                                   // rad: el torso va para adelante (moto deportiva, manubrio bajo)
 // Medidas por vehículo (en el espacio de cada modelo). 'cambios' son las de arriba; 'auto' se miden sobre la motoneta.
 const GEOM = {
+  grande: { asiento: ASIENTO, puño: PUÑO, agarre: AGARRE, pedalin: PEDALIN, piso: PISO, inclina: INCLINA, rodilla: [0.25, 0.6, 0.6] },
   cambios: { asiento: ASIENTO, puño: PUÑO, agarre: AGARRE, pedalin: PEDALIN, piso: PISO, inclina: INCLINA, rodilla: [0.25, 0.6, 0.6] },
+  // tipo Wave (medida sobre la Super Cub ya agrandada): asiento a 0,78 entre z -0,55 y -0,05, puños en x 0,26-0,40,
+  // y 0,89-0,98, z 0,22-0,31, posapiés a 0,26 en x 0,2, z -0,1. Sentado casi derecho, como en una Wave.
+  semi: { asiento: new THREE.Vector3(0, 0.88, -0.3), puño: [0.31, 0.97, 0.19], agarre: [0.31, 0.95, 0.28],
+    pedalin: [0.19, 0.34, -0.08], piso: [0.36, 0.09, -0.02], inclina: 0.45, rodilla: [0.25, 0.8, 0.6] },
   // motoneta (medida sobre la Vino ya agrandada): asiento a 0,79 entre z -0,35 y -0,05, piso para los pies a 0,33
   // entre z 0 y 0,27, puños en x 0,21-0,345, y 1,03, z 0,24. Se va sentado derecho, con los pies en el piso de la motoneta.
   auto: { asiento: new THREE.Vector3(0, 0.89, -0.25), puño: [0.27, 1.07, 0.17], agarre: [0.27, 1.05, 0.26],
