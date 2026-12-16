@@ -14,6 +14,7 @@ Simulador 3D para practicar desde el celular el examen práctico de moto de Río
 - Un examinador que marca las faltas (tocar un cono, salirse del recorrido, apoyar el pie, que se apague la moto, no poner punto muerto en las frenadas, frenar mal) con 3 intentos y hoja de aprobado o desaprobado.
 - Controles en pantalla para el celular acostado, repartidos como en una moto: embrague y manubrio con el pulgar izquierdo; acelerador, frenos y cambios con el derecho.
 - Cámara desde el casco o detrás de la moto, y una línea del recorrido en el piso que se puede apagar.
+- Menú de pausa (Esc en la compu, ☰ en el celular): repetición del intento, mapa del playón con lo que hiciste, rendir de nuevo y elegir otra moto.
 
 ## Controles en la compu
 
