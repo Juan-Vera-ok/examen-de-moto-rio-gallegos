@@ -17,7 +17,10 @@ export const FICHAS = {
   grande: { nombre: 'Moto grande', cc: 900, cv: 125, kg: 212, max: 220, caja: '6 marchas con embrague',
     dice: 'Una 900 de cuatro cilindros: nueve veces la potencia de una 150. Soltá el embrague muy de a poco.' },
 };
-export const VISTAS = [['frente', 'Frontal'], ['arriba', 'Superior'], ['izquierda', 'Lateral izquierda'], ['iso', 'Isométrica SO']];
+// Vistas por el método ISO (E) de la norma IRAM 4501 (pedido del director, profe de dibujo técnico): la frontal (A)
+// es la moto de costado, con la trompa a la izquierda; la lateral izquierda (C) va a su derecha; la superior (B)
+// debajo de la frontal; en el lugar que queda, la isométrica SO. En ese orden se arma la grilla de 2 x 2.
+export const VISTAS = [['frontal', 'Frontal (A)'], ['lateral', 'Lateral izquierda (C)'], ['arriba', 'Superior (B)'], ['iso', 'Isométrica SO']];
 
 export function cargarVehiculo(tipo) {
   return fetch(new URL('../' + VEHICULOS[tipo].modelo, import.meta.url)).then(r => r.json()).then(j => new Promise((ok, mal) => {

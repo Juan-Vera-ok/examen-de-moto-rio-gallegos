@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- Fotos de las fichas de la pantalla de elegir: cada vehículo en vista frontal, superior, lateral izquierda e
-     isométrica SO, en proyección paralela y todos a la misma escala (se comparan los tamaños).
+<!-- Fotos de las fichas de la pantalla de elegir: cada vehículo en vistas frontal (A), lateral izquierda (C) y
+     superior (B) del método ISO (E) de la IRAM 4501, más la isométrica SO, en proyección paralela y todos a la misma escala (se comparan los tamaños).
      Uso: servir la carpeta del juego y abrir herramientas/fichas.html?tipo=cambios&vista=iso (lo saca foto.cjs). -->
 <html><head><meta charset="utf-8"><style>html,body{margin:0;background:#2a323a}canvas{display:block}</style>
 <script type="importmap">{ "imports": { "three": "../lib/three.module.js", "three/addons/": "../lib/jsm/" } }</script>
@@ -19,8 +19,10 @@ cargarVehiculo(tipo).then(m => {
   escena.add(m); m.updateMatrixWorld(true);
   const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
   const h = ANCHO * AL / AN, cam = new THREE.OrthographicCamera(-ANCHO / 2, ANCHO / 2, h / 2, -h / 2, 0.1, 50);
-  // el frente de la moto es +z y su lado izquierdo +x
-  const V = { frente: [[0, 0, 1], [0, 1, 0]], arriba: [[0, 1, 0], [-1, 0, 0]], izquierda: [[1, 0, 0], [0, 1, 0]],
+  // la trompa de la moto es +z y su lado izquierdo +x. Método ISO (E), IRAM 4501: frontal (A) desde el lado
+  // izquierdo (trompa a la izquierda); lateral izquierda (C) desde la trompa, con el lado izquierdo a la derecha;
+  // superior (B) desde arriba, con la trompa a la izquierda y el lado izquierdo abajo.
+  const V = { lateral: [[0, 0, 1], [0, 1, 0]], arriba: [[0, 1, 0], [-1, 0, 0]], frontal: [[1, 0, 0], [0, 1, 0]],
     iso: [[1, 1, 1], [0, 1, 0]] }[vista];
   cam.position.copy(c).addScaledVector(new THREE.Vector3(...V[0]).normalize(), 10);
   cam.up.set(...V[1]); cam.lookAt(c);
