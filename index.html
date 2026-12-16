@@ -57,13 +57,30 @@
   </div>
 </div>
 
+<button id="b-menu" title="Menú (Esc)" aria-label="Menú">☰</button>
+<div id="menu">
+  <div class="caja">
+    <h2>Pausa</h2>
+    <button data-menu="seguir">Seguir</button>
+    <button data-menu="repe">Ver repetición</button>
+    <button data-menu="mapa">Ver mapa</button>
+    <button data-menu="otra">Rendir de nuevo</button>
+    <button data-menu="elegir">Elegir otra moto</button>
+    <small>En la compu: Esc abre y cierra este menú</small>
+  </div>
+</div>
+<div id="repe"><b>REPETICIÓN</b><span id="repe-intento"></span><button id="b-repe-salir">Salir ✕</button></div>
+<div id="mapa">
+  <canvas id="mapa-lienzo"></canvas>
+  <div class="pie"><span><i class="ref camino"></i>Recorrido</span><span><i class="ref hecho"></i>Lo que hiciste</span><span><i class="ref moto"></i>Vos</span><button id="b-mapa-cerrar">Cerrar ✕</button></div>
+</div>
 <div id="falta"><b>FALTA</b><span id="falta-texto"></span><small id="falta-intento"></small></div>
 <div id="resultado">
   <div class="hoja">
     <h1 id="res-titulo"></h1>
     <p id="res-sub"></p>
     <ol id="res-lista"></ol>
-    <div class="res-botones"><button id="b-otra">Rendir de nuevo</button><button id="b-compartir">Compartir resultado</button></div>
+    <div class="res-botones"><button id="b-otra">Rendir de nuevo</button><button id="b-res-repe">Ver repetición</button><button id="b-compartir">Compartir resultado</button></div>
   </div>
 </div>
 

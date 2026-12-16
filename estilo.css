@@ -182,3 +182,32 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #20262b; col
 #elegir p { font-size: 12px; opacity: 0.6; margin: 0; }
 /* Motoneta automática: sin cambios ni embrague */
 body.automatica .cambios, body.sin-embrague #emb, body.sin-embrague #b-start { display: none; }
+
+/* Menú de pausa (Esc o el botón ☰), repetición y mapa */
+#b-menu { position: fixed; z-index: 3; left: max(8px, env(safe-area-inset-left)); width: 42px; height: 42px; border-radius: 50%;
+  top: calc(max(6px, env(safe-area-inset-top)) + clamp(46px, 13vh, 64px) + 8px);
+  background: #1b1f24c0; border: 2px solid #ffffff50; color: #fff; font: 700 20px/1 system-ui, sans-serif; }
+#menu { position: fixed; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; background: #000b; }
+#menu.visible { display: flex; }
+#menu .caja { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(460px, 88vw); text-align: center; }
+#menu h2, #menu small, #menu button[data-menu=seguir] { grid-column: 1 / -1; }
+#menu h2 { margin: 0 0 4px; font-size: 26px; }
+#menu button { padding: 11px 16px; border-radius: 12px; border: 2px solid #5fa8d3; background: #2b3540; color: #fff; font: 700 16px system-ui, sans-serif; }
+#menu button:active { background: #35506a; }
+#menu button[data-menu=seguir] { background: #2e7d4f; border-color: #5fd38a; }
+#menu button:disabled { opacity: .4; }
+#menu small { opacity: .55; font-size: 11px; }
+#repe { position: fixed; z-index: 7; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: none;
+  align-items: center; gap: 12px; background: #000a; border: 1px solid #ffffff40; border-radius: 14px; padding: 6px 8px 6px 14px; }
+#repe.visible { display: flex; }
+#repe b { color: #ff6a5a; letter-spacing: 1px; animation: late 1.2s infinite; }
+#repe span { font-size: 13px; opacity: .85; }
+#repe button { padding: 7px 12px; border-radius: 10px; border: 1px solid #ffffff60; background: #2b3540; color: #fff; font: 700 14px system-ui, sans-serif; }
+body.repitiendo #controles, body.repitiendo #aviso, body.repitiendo .gatillo, body.repitiendo .start, body.repitiendo #b-menu, body.repitiendo #cartel { display: none !important; }
+#mapa { position: fixed; inset: 0; z-index: 9; display: none; flex-direction: column; background: #181d22; padding: 8px; gap: 6px; }
+#mapa.visible { display: flex; }
+#mapa canvas { flex: 1; min-height: 0; width: 100%; }
+#mapa .pie { display: flex; gap: 14px; align-items: center; justify-content: center; font-size: 13px; flex-wrap: wrap; }
+#mapa .ref { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+#mapa .ref.camino { background: #4fa8ff; } #mapa .ref.hecho { background: #ffd34a; } #mapa .ref.moto { background: #ff4a3a; height: 10px; width: 10px; border-radius: 50%; }
+#mapa button { padding: 7px 14px; border-radius: 10px; border: 2px solid #5fa8d3; background: #2b3540; color: #fff; font: 700 14px system-ui, sans-serif; }

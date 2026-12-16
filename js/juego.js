@@ -279,7 +279,9 @@ function empezar(tipo) {
   document.getElementById('elegir').classList.remove('visible');
   cargarVehiculo(tipo).then(armarMoto, e => console.log('ERROR moto', e));
 }
+let modeloActual = null;
 function armarMoto(m) {
+  modeloActual = m;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   ruedaT = m.getObjectByName('rueda_tras');
   ruedaD = m.getObjectByName('rueda_del');
@@ -412,7 +414,7 @@ function sonar() {
   const t = audio.currentTime;
   // la grabación suena como un monocilíndrico a ~5200 rpm
   fuente.playbackRate.setTargetAtTime(Math.max(0.12, moto.rpm / 5200), t, 0.03);
-  volumen.gain.setTargetAtTime(moto.rpm < 100 ? 0 : 0.18 + 0.35 * moto.acel, t, 0.05);
+  volumen.gain.setTargetAtTime(moto.rpm < 100 || (pausado && !repe) || !listo ? 0 : 0.18 + 0.35 * moto.acel, t, 0.05);
 }
 
 // ---- Manejo automático para pruebas: sigue la línea con embrague y cambios, como una persona
@@ -523,6 +525,8 @@ window.__examen = examen;
 let pausaHasta = 0;       // después de una falta, unos segundos quieto antes de volver a la salida
 
 function volverALaSalida() {
+  if (grab.length > 30) grabAnterior = grab;
+  grab = [];
   Object.assign(moto, new Moto(R.SALIDA.x, R.SALIDA.z, R.SALIDA.rumbo, TIPO));
   caidos.clear(); ponerConos();
   Object.assign(A, { i: 0, frenadoHasta: 0, embHasta: 0, toques: 0 });
@@ -570,11 +574,7 @@ document.getElementById('b-compartir').addEventListener('click', async () => {
   catch { window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener'); }
   setTimeout(() => { b.textContent = 'Compartir resultado'; }, 2500);
 });
-document.getElementById('b-otra').addEventListener('click', () => {
-  document.getElementById('resultado').classList.remove('visible');
-  examen.intento = 1; examen.faltas = []; examen.reiniciar();
-  volverALaSalida();
-});
+document.getElementById('b-otra').addEventListener('click', () => rendirDeNuevo());
 let listo = false, reloj = 0, tramoVisto = '', pieVisto = 0, pieDerVisto = 0, paradaT = 0, caidaT = 0, tramoActual = null;
 const tramosVistos = new Set();   // el consejo de cada tramo sale solo la primera vez
 // Arriba, siempre a la vista: el intento y la marcha y velocidad recomendadas para el tramo.
@@ -599,12 +599,14 @@ function pasoFisica() {
   if (examen.estado !== 'manejando') return;
   moto.paso(PASO, ent);
   chocarBorde();
+  if (++grabPaso % GRAB_CADA === 0) grabar();
   if (moto.aviso) { cartel(moto.aviso, reloj, 2.5); moto.aviso = ''; }
   const r = examen.paso(PASO, moto);
   if (!r) return;
   if (r.tipo === 'aviso') { const i = r.texto.indexOf('. '); cartel(i > 0 ? r.texto.slice(0, i) : r.texto, reloj, 4.5, i > 0 ? r.texto.slice(i + 2) : ''); }
   if (r.tipo === 'falta') {
     if (r.cono != null) caidos.set(r.cono, { t: 0, dir: moto.rumbo });
+    grabar(r.cono);
     moto.v = 0;
     const f = document.getElementById('falta');
     document.getElementById('falta-texto').textContent = r.texto;
@@ -645,7 +647,7 @@ function dibujar(dt) {
   piloto.posar(moto.caida ? [0, 0] : PIES_FIJOS ?? [pieVisto, pieDerVisto], primera, contra);
   ponerCamara(dt);
   const t = R.TRAMOS.find(t => t.dentro(moto.x, moto.z));
-  if (t && t.nombre !== tramoVisto) { tramoVisto = t.nombre; tramoActual = t; const primera = !tramosVistos.has(t.nombre); tramosVistos.add(t.nombre); const consejo = sinEmbrague() ? t.consejoA ?? t.consejo : t.consejo; cartel(t.nombre, reloj, primera && consejo ? 3.5 : 1.8, primera ? consejo : ''); pastilla(t); }
+  if (t && t.nombre !== tramoVisto && !repe) { tramoVisto = t.nombre; tramoActual = t; const primera = !tramosVistos.has(t.nombre); tramosVistos.add(t.nombre); const consejo = sinEmbrague() ? t.consejoA ?? t.consejo : t.consejo; cartel(t.nombre, reloj, primera && consejo ? 3.5 : 1.8, primera ? consejo : ''); pastilla(t); }
   // Avisa cuándo cambiar: el botón ▲ (y la marcha del tablero) se iluminan al llegar a la velocidad recomendada.
   const n = Number(moto.nombreMarcha) || 0, cambios = tramoActual?.cambios;
   const subi = !!cambios && examen.estado === 'manejando' && n >= 1 && n <= cambios.length && moto.v * 3.6 >= cambios[n - 1] && moto.frenoD + moto.frenoT < 0.1;
@@ -666,13 +668,143 @@ addEventListener('resize', tamano); tamano();
 let antes = performance.now(), sobra = 0;
 function cuadro(ahora) {
   const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora;
-  if (listo) {
+  if (repe) avanzarRepe(dt);
+  else if (listo && !pausado) {
     sobra += dt;
     while (sobra >= PASO) { pasoFisica(); sobra -= PASO; }
   }
   dibujar(dt);
   requestAnimationFrame(cuadro);
 }
+
+// ---- Menú de pausa (director, 16 dic: "falta volver a elegir moto, ver repetición, ver mapa... con Esc"); en el
+// celular, el botón ☰. Mientras está abierto la simulación no avanza.
+let pausado = false;
+const menu = document.getElementById('menu');
+function abrirMenu(si) {
+  if (!listo) return;
+  pausado = si; menu.classList.toggle('visible', si);
+  menu.querySelector('[data-menu=repe]').disabled = !(grab.length > 30 || grabAnterior);
+}
+document.getElementById('b-menu').addEventListener('click', () => abrirMenu(true));
+menu.addEventListener('click', e => {
+  const que = e.target.dataset?.menu;
+  if (!que) { if (e.target === menu) abrirMenu(false); return; }
+  if (que === 'seguir') abrirMenu(false);
+  if (que === 'repe') { menu.classList.remove('visible'); verRepe(); }
+  if (que === 'mapa') { menu.classList.remove('visible'); verMapa(); }
+  if (que === 'otra') { abrirMenu(false); rendirDeNuevo(); }
+  if (que === 'elegir') { abrirMenu(false); elegirOtra(); }
+});
+addEventListener('keydown', e => {
+  if (e.code !== 'Escape' || e.repeat) return;
+  if (repe) return salirRepe();
+  if (document.getElementById('mapa').classList.contains('visible')) return cerrarMapa();
+  if (document.getElementById('ficha').classList.contains('visible')) return document.getElementById('ficha').classList.remove('visible');
+  if (document.getElementById('resultado').classList.contains('visible') || !listo) return;
+  abrirMenu(!pausado);
+});
+function rendirDeNuevo() {
+  document.getElementById('resultado').classList.remove('visible');
+  document.getElementById('falta').classList.remove('visible');
+  examen.intento = 1; examen.faltas = []; examen.reiniciar();
+  volverALaSalida();
+}
+function elegirOtra() {
+  document.getElementById('resultado').classList.remove('visible');
+  document.getElementById('falta').classList.remove('visible');
+  listo = false; pausado = false;
+  modeloActual?.removeFromParent(); modeloActual = null; ruedaT = ruedaD = null;
+  examen.intento = 1; examen.faltas = []; examen.reiniciar();
+  grab = []; grabAnterior = null; tramosVistos.clear();
+  document.getElementById('cargando').classList.remove('listo');
+  document.getElementById('elegir').classList.add('visible');
+  if (!document.querySelector('#elegir .tarjeta')) armarEleccion();
+}
+
+// ---- Repetición: se graba cada intento 30 veces por segundo (posición, inclinación, motor, mandos y los conos
+// tirados) y se vuelve a dibujar con la cámara de atrás. Se ve el intento actual o, si recién empieza, el anterior.
+const GRAB_CADA = Math.round(1 / 30 / PASO);
+const GRAB_CAMPOS = ['x', 'z', 'rumbo', 'incl', 'ruedas', 'v', 'caida', 'giro', 'we', 'marcha', 'emb', 'acel', 'frenoD', 'frenoT', 'motor'];
+let grab = [], grabAnterior = null, grabPaso = 0, repe = null;
+function grabar(cono) {
+  const f = {}; for (const k of GRAB_CAMPOS) f[k] = moto[k];
+  if (cono != null) f.cono = cono;
+  grab.push(f);
+}
+function verRepe() {
+  const cuadros = grab.length > 30 ? grab : grabAnterior;
+  if (!cuadros) return abrirMenu(false);
+  const guardado = {}; for (const k of GRAB_CAMPOS) guardado[k] = moto[k];
+  repe = { cuadros, t: 0, guardado, caidos: new Map(caidos), primera, cartel: document.getElementById('cartel').className };
+  pausado = true; primera = false; camIniciada = false; caidos.clear(); ponerConos();
+  document.getElementById('repe-intento').textContent = cuadros === grab ? 'Este intento' : 'Intento anterior';
+  document.body.classList.add('repitiendo');
+  document.getElementById('repe').classList.add('visible');
+  document.getElementById('resultado').classList.remove('visible');
+}
+function avanzarRepe(dt) {
+  repe.t += dt;
+  const i = Math.min(repe.cuadros.length - 1, Math.floor(repe.t * 30));
+  const f = repe.cuadros[i];
+  for (const k of GRAB_CAMPOS) moto[k] = f[k];
+  for (let j = repe.ultimo ?? 0; j <= i; j++) if (repe.cuadros[j].cono != null) caidos.set(repe.cuadros[j].cono, { t: 0, dir: repe.cuadros[j].rumbo });
+  repe.ultimo = i + 1;
+  if (repe.t > repe.cuadros.length / 30 + 1.5) salirRepe();
+}
+function salirRepe() {
+  if (!repe) return;
+  for (const k of GRAB_CAMPOS) moto[k] = repe.guardado[k];
+  caidos.clear(); for (const [k, v] of repe.caidos) caidos.set(k, v); ponerConos();
+  primera = repe.primera; camIniciada = false;
+  repe = null;
+  document.body.classList.remove('repitiendo');
+  document.getElementById('repe').classList.remove('visible');
+  if (examen.estado === 'aprobado' || examen.estado === 'desaprobado') { pausado = false; mostrarResultado(); }
+  else abrirMenu(true);
+}
+document.getElementById('b-repe-salir').addEventListener('click', salirRepe);
+document.getElementById('b-res-repe').addEventListener('click', verRepe);
+
+// ---- Mapa del playón visto de arriba (el plano del examen): la línea del recorrido, los conos, lo que hizo el
+// intento (actual o el anterior) y dónde está la moto.
+function verMapa() {
+  const caja = document.getElementById('mapa'); caja.classList.add('visible');
+  const c = document.getElementById('mapa-lienzo'), r = c.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = r.width * dpr; c.height = r.height * dpr;
+  const g = c.getContext('2d');
+  const x0 = -2, x1 = R.LARGO + 2, z0 = R.OCHO.c1[1] - R.OCHO.afuera - 1.5, z1 = R.ANCHO + 1.5;
+  const k = Math.min(c.width / (x1 - x0), c.height / (z1 - z0));
+  const ox = (c.width - (x1 - x0) * k) / 2, oz = (c.height - (z1 - z0) * k) / 2;
+  const X = x => ox + (x - x0) * k, Z = z => oz + (z - z0) * k;
+  g.fillStyle = '#6f6c66'; g.fillRect(X(0), Z(0), R.LARGO * k, R.ANCHO * k);
+  const O = R.OCHO; g.fillRect(X(O.c1[0] - O.afuera), Z(O.c1[1] - O.afuera), (O.c2[0] - O.c1[0] + 2 * O.afuera) * k, (2 * O.afuera) * k);
+  g.strokeStyle = '#eee'; g.lineWidth = Math.max(1, 0.12 * k);
+  g.setLineDash([1.8 * k, 1.2 * k]); g.beginPath(); g.moveTo(X(12), Z(R.MITAD)); g.lineTo(X(R.LARGO - 1), Z(R.MITAD)); g.stroke(); g.setLineDash([]);
+  g.lineWidth = Math.max(2, 0.25 * k); g.beginPath(); g.moveTo(X(R.FRENADA_X), Z(R.MITAD + 0.3)); g.lineTo(X(R.FRENADA_X), Z(R.ANCHO - 0.3)); g.stroke();
+  g.strokeStyle = '#e8c030'; g.lineWidth = Math.max(2, R.LLEGADA.franja * k);
+  g.beginPath(); g.moveTo(X(R.LLEGADA.x), Z(R.LLEGADA.z1)); g.lineTo(X(R.LLEGADA.x), Z(R.LLEGADA.z2)); g.stroke();
+  const trazo = (pts, color, ancho) => { g.strokeStyle = color; g.lineWidth = ancho; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.stroke(); };
+  trazo(R.linea(), '#4fa8ff', Math.max(2, 0.12 * k));
+  const hecho = grab.length > 30 ? grab : grabAnterior ?? grab;
+  if (hecho.length > 1) trazo(hecho.map(f => [f.x, f.z]), '#ffd34a', Math.max(2, 0.16 * k));
+  for (const [x, z] of R.CONOS) { g.fillStyle = '#ff7a1a'; g.beginPath(); g.arc(X(x), Z(z), Math.max(2.5, 0.22 * k), 0, 7); g.fill(); }
+  for (const [x, z] of R.PELOTITAS) { g.fillStyle = '#f1d625'; g.beginPath(); g.arc(X(x), Z(z), Math.max(2, 0.12 * k), 0, 7); g.fill(); }
+  g.fillStyle = '#fff'; g.font = `700 ${Math.max(11, 0.75 * k)}px system-ui, sans-serif`; g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 4;
+  for (const [t, x, z] of [['Salida', R.SALIDA.x, 1.2], ['Zigzag', 32.5, 0.9], ['Vuelta en U', 6, R.MITAD + 0.3], ['A fondo', 34, R.ANCHO - 0.7],
+    ['Frená en la línea', R.FRENADA_X, R.ANCHO + 1.1], ['Pelotitas', 68, R.ANCHO - 0.7], ['Franja', R.LLEGADA.x - 2, R.ANCHO + 1.1], ['Dos ochos', 9.25, O.c1[1] - O.afuera - 0.4]])
+    g.fillText(t, X(x), Z(z));
+  g.shadowBlur = 0;
+  // la moto: un punto con una flecha hacia donde mira
+  const mx = X(moto.x), mz = Z(moto.z), d = Math.max(9, 0.9 * k);
+  g.fillStyle = '#ff4a3a'; g.beginPath(); g.moveTo(mx + Math.cos(moto.rumbo) * d, mz + Math.sin(moto.rumbo) * d);
+  g.lineTo(mx + Math.cos(moto.rumbo + 2.5) * d * 0.6, mz + Math.sin(moto.rumbo + 2.5) * d * 0.6);
+  g.lineTo(mx + Math.cos(moto.rumbo - 2.5) * d * 0.6, mz + Math.sin(moto.rumbo - 2.5) * d * 0.6); g.fill();
+}
+function cerrarMapa() { document.getElementById('mapa').classList.remove('visible'); abrirMenu(true); }
+document.getElementById('b-mapa-cerrar').addEventListener('click', cerrarMapa);
+window.__menu = { abrirMenu, verRepe, salirRepe, verMapa, cerrarMapa, elegirOtra, rendirDeNuevo };
+if (P.has('sim')) window.__avanzarRepe = dt => { if (repe) avanzarRepe(dt); dibujar(dt); };   // pruebas: sin requestAnimationFrame
 
 // Al entrar se elige el vehículo (en las pruebas, ?moto=cambios|auto lo salta)
 if (P.get('moto')) empezar(VEHICULOS[P.get('moto')] ? P.get('moto') : 'cambios');
