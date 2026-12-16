@@ -280,6 +280,7 @@ const camara = new THREE.PerspectiveCamera(60, 1, 0.08, 600);
 let primera = (P.get('cam') ?? leer('cam')) === '1';
 const camPos = new THREE.Vector3(), camMira = new THREE.Vector3();
 let camIniciada = false;
+let vistaGiro = 0;   // primera persona: cuánto se mira hacia adentro de la curva
 
 function ponerCamara(dt) {
   const r = moto.rumbo, fx = Math.cos(r), fz = Math.sin(r);
@@ -302,7 +303,10 @@ function ponerCamara(dt) {
     camara.fov = 80;
     const ojo = piloto.ojos()?.clone() ?? new THREE.Vector3(0, 1.34, 0.2).applyMatrix4(inclNodo.matrixWorld);
     camara.position.copy(ojo);
-    const mira = new THREE.Vector3(fx * 4, 0, fz * 4).add(motoNodo.position);
+    // la vista va adonde va a ir la moto, no adonde apunta ahora: en una curva se mira hacia adentro (como se enseña)
+    const giroVista = Math.max(-0.6, Math.min(0.6, moto.curva * 2.5));
+    vistaGiro += (giroVista - vistaGiro) * Math.min(1, 5 * dt);
+    const mira = new THREE.Vector3(Math.cos(r + vistaGiro) * 4, 0, Math.sin(r + vistaGiro) * 4).add(motoNodo.position);
     camara.up.set(0, 1, 0).applyAxisAngle(new THREE.Vector3(fx, 0, fz), moto.incl * 0.5);
     camara.lookAt(mira);
   } else {
@@ -397,6 +401,7 @@ function sonar() {
 
 // ---- Manejo automático para pruebas: sigue la línea con embrague y cambios, como una persona
 const LINEA = R.linea();
+const GANANCIA_BOT = Number(P.get('gb')) || 1.3;
 const A = { i: 0, frenadoHasta: 0, embHasta: 0, toques: 0 };
 function autoEntrada() {
   let md = 1e9, mejor = A.i;
@@ -434,13 +439,17 @@ function autoEntrada() {
   // marcha que corresponde a la velocidad
   const num = moto.enPuntoMuerto ? 0 : Number(moto.nombreMarcha);
   const objetivo = quiere === 0 ? num : moto.v < 5.5 ? 1 : moto.v < 9 ? 2 : moto.v < 13 ? 3 : 4;
-  const e = { izq: false, der: false, eje: Math.max(-1, Math.min(1, ang * 5)), acel: 0, frenoD: false, frenoT: false, embrague: false, cambios: 0 };
+  // persecución pura: la curva que lleva al punto que mira, como fracción de la más cerrada posible a esta velocidad
+  const curvaQuiere = 2 * Math.sin(ang) / mirar, radioMin = Math.max(2, moto.v * moto.v / (9.81 * Math.tan(35 * Math.PI / 180)));
+  const e = { izq: false, der: false, eje: Math.max(-1, Math.min(1, P.get('gb') === '0' ? ang * 5 : curvaQuiere * radioMin * GANANCIA_BOT)), acel: 0, frenoD: false, frenoT: false, embrague: false, cambios: 0 };
   if (P.get('frenar') && reloj > Number(P.get('frenar'))) {   // prueba: clava los dos frenos doblando (?frenar=SEG)
     Object.assign(e, { frenoD: true, frenoT: true, embrague: true }); if (P.get('eje')) e.eje = Number(P.get('eje'));
     return e;
   }
   if (P.get('botones')) {   // prueba: maneja con los botones ◀▶ (todo o nada), como en el celular
-    const k = e.eje; e.eje = null; e.der = k > 0.25; e.izq = k < -0.25;
+    // como una persona con dos botones: mantiene apretado mientras el manubrio todavía no giró lo que quiere
+    const k = e.eje; e.eje = null;
+    e.der = k > 0.15 && moto.giro < k; e.izq = k < -0.15 && moto.giro > k;
   }
   if (moto.automatica) {   // motoneta: solo puño y frenos
     const fino = examen.paroFinal && quiere < 3;
@@ -647,6 +656,7 @@ if (P.has('sim')) {
     for (let i = 0; i < n; i++) pasoFisica();
     camIniciada = false;
     dibujar(1);
+    window.__avanzar = (seg, cuadro = 1 / 30) => { const n = Math.round(seg / PASO); for (let i = 0; i < n; i++) pasoFisica(); dibujar(cuadro); };   // para grabar secuencias
     document.title = `LISTO estado=${examen.estado} intento=${examen.intento} faltas=${examen.faltas.join('|')} x=${moto.x.toFixed(2)} z=${moto.z.toFixed(2)} v=${(moto.v * 3.6).toFixed(1)} t=${reloj.toFixed(1)} marcha=${moto.nombreMarcha} rpm=${Math.round(moto.rpm)} motor=${moto.motor} plantadas=${moto.plantada}`;
     console.log(document.title);
   };

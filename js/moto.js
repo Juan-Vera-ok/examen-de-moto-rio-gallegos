@@ -29,7 +29,9 @@ const TAN_MAX = Math.min(AGARRE / G, Math.tan(INCL_MAX));
 const radioMin = v => Math.max(RADIO_MIN, v * v / (G * TAN_MAX));
 const CAIDA_V = 1.4;           // m/s (~5 km/h): por debajo, la inclinación que no sostiene el manubrio tira la moto
 const CAIDA_MARGEN = 6 * Math.PI / 180;   // lo que se aguanta con el cuerpo de más
-const TUMBARSE = 0.22;         // s: lo que tarda en inclinarse hacia la curva (no se tumba de golpe)
+const TUMBARSE = 0.2;          // s: lo que tarda en inclinarse hacia la curva despacio (no se tumba de golpe)
+const ROLIDO_MAX = 1.3;        // rad/s (~75°/s): lo más rápido que se tumba o se levanta una moto de calle
+const ROCE_CURVA = 0.05;       // doblando, la goma frena: 5 % de la fuerza hacia el centro de la curva
 const RPS = Math.PI / 30;      // rpm -> rad/s
 
 // Motoneta automática (hasta 150 cc; director, 15 dic): sin embrague ni cambios. Transmisión variable (CVT): la
@@ -79,6 +81,8 @@ export class Moto {
     this.aviso = '';      // por qué no hizo lo que se pidió (lo muestra la interfaz)
     this.plantada = 0;    // cuántas veces se apagó el motor
     this.caida = false;   // se cayó: casi parada y todavía inclinada
+    this.rolido = 0;      // rad/s: qué tan rápido se está tumbando
+    this.curva = 0;       // 1/m: la curva que hace en este paso
     this.pedidoCambio = 0; this.esperaCambio = 0; this.esperaArranque = 0;
     this.deTeclado = true;   // el último embrague vino del teclado (o de la prueba automática)
   }
@@ -157,7 +161,8 @@ export class Moto {
     const aLat = this.v * this.v * Math.abs(this.curva || 0);
     const frenos = Math.min(Math.sqrt(Math.max(0, AGARRE * AGARRE - aLat * aLat)), FRENO_DEL * this.frenoD + FRENO_TRAS * this.frenoT);
     const masa = this.automatica ? AUTO.masa : MASA;
-    const resiste = this.v > 0.01 ? masa * (0.015 * G + frenos) + 0.5 * 1.2 * 0.43 * this.v * this.v : 0;
+    // doblando se pierde velocidad: la goma deformada de costado frena (ROCE_CURVA)
+    const resiste = this.v > 0.01 ? masa * (0.015 * G + frenos + ROCE_CURVA * aLat) + 0.5 * 1.2 * 0.43 * this.v * this.v : 0;
 
     // --- embrague: trabado (motor y rueda giran juntos) o patinando
     let k, cap;
@@ -212,10 +217,17 @@ export class Moto {
     const inclQuiere = Math.atan(this.v * this.v * curvaPide / G);
     // Enderezarla cuesta más cuanto más despacio va (lo que la levanta es doblar hacia adentro, y eso necesita
     // velocidad): frenando fuerte en plena curva, la inclinación no baja a tiempo.
+    // Cómo se tumba (director, 15 dic: "sigo viendo media rara la física de cuando doblás"): una moto no gira y
+    // después se inclina; primero se cae hacia la curva y la inclinación es la que la hace doblar. Cuanto más rápido,
+    // más le cuesta tumbarse (efecto giroscópico de las ruedas): ~0,2 s despacio, ~0,3 s a 40 km/h, y nunca más
+    // rápido que ROLIDO_MAX. Enderezarla despacio cuesta más (lo que la levanta es doblar hacia adentro).
     const endereza = Math.abs(inclQuiere) < Math.abs(this.incl);
-    const tau = endereza ? TUMBARSE / Math.max(0.15, Math.min(1, this.v / 3)) : TUMBARSE;
-    this.incl += (inclQuiere - this.incl) * Math.min(1, dt / tau);
-    this.incl = Math.max(-INCL_MAX, Math.min(INCL_MAX, this.incl));
+    const tau = endereza ? TUMBARSE / Math.max(0.15, Math.min(1, this.v / 3)) : TUMBARSE + 0.01 * this.v;
+    const antes = this.incl;
+    let rolido = (inclQuiere - this.incl) * Math.min(1, dt / tau) / dt;
+    rolido = Math.max(-ROLIDO_MAX, Math.min(ROLIDO_MAX, rolido));
+    this.incl = Math.max(-INCL_MAX, Math.min(INCL_MAX, this.incl + rolido * dt));
+    this.rolido = (this.incl - antes) / dt;
     // Caída (director, 15 dic: "si te inclinás tanto y a tan poca velocidad, si no ponés el pie, te caés"):
     // andando, lo que sostiene la moto inclinada es la curva; casi parada (menos de ~5 km/h) ni el manubrio a fondo
     // alcanza. Si la moto sigue inclinada más de lo que aguanta (por ejemplo, frenar fuerte doblando), se va al piso.
@@ -223,8 +235,12 @@ export class Moto {
     if (this.v < CAIDA_V && Math.abs(this.incl) > aguanta) {
       this.caida = true; this.aviso = 'Se te cayó la moto';
     }
-    // Andando, la curva la hace la inclinación (tan θ · g / v²); casi parada, el manubrio.
-    const kInc = Math.max(0, Math.min(1, (this.v - 1.5) / 2.5));
+    // Andando, la curva la hace la inclinación (tan θ · g / v²); solo casi parada (menos de ~3 km/h) la hace el
+    // manubrio. Antes el cambio iba de 5 a 15 km/h, justo la velocidad del zigzag, la U y los ochos: ahí se mezclaban
+    // las dos formas de doblar y la respuesta cambiaba en plena maniobra.
+    // (Se probó sumar el contramanillar, que la moto se abra apenas hacia afuera al empezar a tumbarse: con los
+    // botones del celular la hacía bambolear en la recta y no se nota a simple vista. Se dejó afuera.)
+    const kInc = Math.max(0, Math.min(1, (this.v - 0.8) / 0.8));
     const curvaIncl = this.v > 0.5 ? G * Math.tan(this.incl) / (this.v * this.v) : 0;
     let curva = curvaPide * (1 - kInc) + curvaIncl * kInc;
     curva = Math.max(-1 / RADIO_MIN, Math.min(1 / RADIO_MIN, curva));
