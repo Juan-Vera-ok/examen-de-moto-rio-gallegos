@@ -1,23 +1,23 @@
-// Sonido sintetizado en el navegador (22 dic): no hay una grabación de moto libre (CC0) que sirva, así que el motor se
-// arma a partir de sus explosiones. Un motor de 4 tiempos explota una vez cada dos vueltas por cilindro: el
-// monocilíndrico de una 150 a 1.400 rpm hace ~12 "pop" por segundo y la 900 de 4 cilindros, 4 veces más. Se genera un
-// lazo de un segundo a 3.000 rpm y se lo acelera según las rpm (como se hacía con la grabación). Además: golpe de cono,
-// caída, choque con el alambrado, chicharra de falta y campanita de aprobado.
-//
-// Los parlantes de un celular casi no dan graves (menos de ~200 Hz), así que cada explosión lleva también un chasquido
-// agudo y la saturación suma armónicos: así se oye el golpeteo también en el celu.
+// Sonido del motor: grabaciones de motos de verdad de IkBenAnders ("Startup, Idle & Rev", OpenGameArt, CC-BY-SA 3.0;
+// 22 dic, el motor sintetizado "no convence"). De cada una se recortaron tramos parejos con una cantidad entera de
+// explosiones y un fundido en la unión, así el lazo empalma sin salto (los recortes también son CC-BY-SA 3.0).
+// Un solo lazo de ralentí acelerado hasta 7 veces "suena tipo juguete" (Juan, 22 dic): el monocilíndrico tiene dos, de
+// la misma moto (090912-023), y se pasa de uno al otro según las rpm, así ninguno se acelera más de ~2 veces.
+//   moto-1cil-bajo.wav: ralentí a 1.183 rpm (10 explosiones por segundo)    moto-1cil-alto.wav: sostenida a 6.171 rpm
+//   moto-4cil.wav: cuatro cilindros en ralentí a 1.108 rpm (37 por segundo; 090913-001): la 900
+// Los efectos cortos (cono, caída, alambrado, falta, aprobado) se sintetizan en el navegador.
 
-const RPM_LAZO = 3000;
-
-// Cómo suena cada motor: cilindros, resonancia del escape (Hz), cuánto dura, cuánto chasquido y cuánto ahogado
+const UN_CIL = [{ archivo: 'moto-1cil-bajo', rpm: 1183 }, { archivo: 'moto-1cil-alto', rpm: 6171 }];
+// Grabaciones de cada motor y cuánto se cierra el filtro (la motoneta suena más ahogada)
 const MOTORES = {
-  cambios: { cil: 1, res: 95, res2: 420, res3: 1500, dura: 0.010, ruido: 0.7, tic: 0.15, corte: 1 },
-  semi: { cil: 1, res: 105, res2: 460, res3: 1650, dura: 0.009, ruido: 0.65, tic: 0.16, corte: 1 },
-  auto: { cil: 1, res: 80, res2: 360, res3: 1200, dura: 0.012, ruido: 0.4, tic: 0.06, corte: 0.75 },   // motoneta: más ahogada
-  grande: { cil: 4, res: 210, res2: 640, res3: 1900, dura: 0.0045, ruido: 0.35, tic: 0.06, corte: 1.4 },
+  cambios: { capas: UN_CIL, corte: 1 },
+  semi: { capas: UN_CIL, corte: 1 },
+  auto: { capas: UN_CIL, corte: 0.6 },
+  grande: { capas: [{ archivo: 'moto-4cil', rpm: 1108 }], corte: 1.3 },
 };
+const MEZCLA = [2000, 4200];   // rpm: debajo suena solo el lazo bajo, arriba solo el alto, en el medio los dos
 
-let audio = null, fuente = null, filtro = null, volumen = null, salida = null, tipo = 'cambios';
+let audio = null, filtro = null, volumen = null, salida = null, tipo = 'cambios', capas = [];
 const lazos = {};
 
 // Se llama con el primer toque o tecla (los navegadores no dejan sonar antes)
@@ -27,7 +27,7 @@ export function prenderSonido() {
     audio = new AudioContext();
     salida = audio.createDynamicsCompressor(); salida.connect(audio.destination);
     volumen = audio.createGain(); volumen.gain.value = 0;
-    filtro = audio.createBiquadFilter(); filtro.type = 'lowpass'; filtro.Q.value = 0.8;
+    filtro = audio.createBiquadFilter(); filtro.type = 'lowpass'; filtro.Q.value = 0.7;
     filtro.connect(volumen); volumen.connect(salida);
     ponerMotor(tipo);
   } catch { audio = null; }
@@ -36,49 +36,33 @@ export function prenderSonido() {
 export function tipoSonido(t) { tipo = MOTORES[t] ? t : 'cambios'; if (audio) ponerMotor(tipo); }
 
 function ponerMotor(t) {
-  if (fuente) { try { fuente.stop(); } catch { } fuente.disconnect(); }
-  fuente = audio.createBufferSource();
-  fuente.buffer = lazos[t] ??= armarLazo(MOTORES[t], audio.sampleRate);
-  fuente.loop = true; fuente.connect(filtro); fuente.start();
-}
-
-// Un segundo de motor a RPM_LAZO: las explosiones con un poco de desparejo (un motor real no es un metrónomo).
-// La cantidad de explosiones es entera, así el lazo empalma sin salto; lo que se pasa del final vuelve al principio.
-function armarLazo(m, sr) {
-  const porSeg = RPM_LAZO / 60 / 2 * m.cil, n = Math.round(porSeg), largo = Math.round(sr);
-  const d = new Float32Array(largo), periodo = largo / n;
-  let semilla = 7;
-  const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
-  const cola = Math.round(sr * m.dura * 6);
-  for (let k = 0; k < n; k++) {
-    const amp = (1 + (azar() - 0.5) * 0.25) * (m.cil === 4 ? [1, 0.9, 1.05, 0.93][k % 4] : 1);
-    const ini = Math.round(k * periodo + (azar() - 0.5) * periodo * 0.06);
-    for (let i = 0; i < cola; i++) {
-      const t = i / sr;
-      const v = Math.exp(-t / m.dura) * Math.sin(2 * Math.PI * m.res * t)
-        + 0.6 * Math.exp(-t / (m.dura * 0.5)) * Math.sin(2 * Math.PI * m.res2 * t)
-        + 0.35 * Math.exp(-t / (m.dura * 0.3)) * Math.sin(2 * Math.PI * m.res3 * t)
-        + m.ruido * (azar() * 2 - 1) * Math.exp(-t / (m.dura * 0.4))
-        + m.tic * Math.sin(2 * Math.PI * 2600 * t) * Math.exp(-t / 0.0012);
-      d[((ini + i) % largo + largo) % largo] += amp * v;
-    }
-  }
-  // un poco de "aire" de fondo (admisión), saturación suave y normalizado
-  let pico = 0;
-  for (let i = 0; i < largo; i++) { d[i] = Math.tanh(1.6 * (d[i] + (azar() * 2 - 1) * 0.03)); pico = Math.max(pico, Math.abs(d[i])); }
-  const b = new AudioBuffer({ length: largo, sampleRate: sr, numberOfChannels: 1 });
-  b.getChannelData(0).set(d.map(x => x / pico * 0.9));
-  return b;
+  const pedidas = MOTORES[t].capas.map(c => lazos[c.archivo] ??=
+    fetch(`assets/sonidos/${c.archivo}.wav`).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)));
+  Promise.all(pedidas).then(bufs => {
+    if (tipo !== t) return;   // se cambió de moto mientras bajaba
+    for (const c of capas) { try { c.fuente.stop(); } catch { } c.fuente.disconnect(); }
+    capas = MOTORES[t].capas.map((c, i) => {
+      const fuente = audio.createBufferSource(), g = audio.createGain();
+      fuente.buffer = bufs[i]; fuente.loop = true; g.gain.value = i === 0 ? 1 : 0;
+      fuente.connect(g); g.connect(filtro); fuente.start();
+      return { ...c, fuente, g };
+    });
+  }, () => { });
 }
 
 // En cada cuadro: rpm del motor, puño (0..1) y si tiene que sonar
 export function sonarMotor(rpm, acel, suena) {
-  if (!fuente) return;
-  const t = audio.currentTime, vel = Math.max(0.25, Math.min(4, rpm / RPM_LAZO)), m = MOTORES[tipo];
-  fuente.playbackRate.setTargetAtTime(vel, t, 0.03);
+  if (!capas.length) return;
+  const m = MOTORES[tipo], t = audio.currentTime;
+  // cuánto del lazo alto (en escala logarítmica, como se oye) y mezcla de igual potencia
+  const k = capas.length < 2 ? 0 : Math.max(0, Math.min(1, Math.log(rpm / MEZCLA[0]) / Math.log(MEZCLA[1] / MEZCLA[0])));
+  capas.forEach((c, i) => {
+    c.fuente.playbackRate.setTargetAtTime(Math.max(0.3, Math.min(8, rpm / c.rpm)), t, 0.03);
+    if (capas.length > 1) c.g.gain.setTargetAtTime(i === 0 ? Math.cos(k * Math.PI / 2) : Math.sin(k * Math.PI / 2), t, 0.05);
+  });
   // con el puño abierto el escape suena más fuerte y más brillante
-  filtro.frequency.setTargetAtTime((1400 + 3000 * acel) * m.corte * Math.max(1, vel * 0.8), t, 0.05);
-  volumen.gain.setTargetAtTime(!suena || rpm < 100 ? 0 : 0.22 + 0.4 * acel, t, 0.05);
+  filtro.frequency.setTargetAtTime(Math.min(10000, (1800 + 4000 * acel) * m.corte * (1 + rpm / 4000)), t, 0.05);
+  volumen.gain.setTargetAtTime(!suena || rpm < 100 ? 0 : 0.35 + 0.45 * acel, t, 0.05);
 }
 
 // ---- Efectos cortos
@@ -115,4 +99,3 @@ export function efecto(que) {
     [523, 659, 784].forEach((f, i) => tono(f, i * 0.13, 0.6, { vol: 0.22 }));
   }
 }
-export { armarLazo as _armarLazo, MOTORES as _MOTORES };   // para las pruebas

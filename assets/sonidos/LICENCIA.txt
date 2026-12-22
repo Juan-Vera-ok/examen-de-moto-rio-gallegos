@@ -1,0 +1,8 @@
+Recortes de grabaciones de "Startup, Idle & Rev", por IkBenAnders.
+Fuente: https://opengameart.org/content/engines-startup-idle-rev
+Licencia: CC-BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/). Los recortes quedan con la misma licencia.
+
+moto-1cil-bajo.wav: ralentí de 090912-023.mp3 (de 2,0 a 3,9 s)
+moto-1cil-alto.wav: vueltas altas sostenidas de 090912-023.mp3 (de 16,6 a 17,9 s)
+moto-4cil.wav: ralentí de 090913-001.mp3 (de 6,0 a 10,9 s)
+Cambios: pasado a mono, tramo con una cantidad entera de explosiones, fundido en la unión y normalizado.

@@ -46,7 +46,7 @@ y abrí `http://127.0.0.1:8765/`.
 - Moto tipo Wave: "[Honda Super CUB](https://sketchfab.com/3d-models/honda-super-cub-dfac2b92b05746709674bea223ee596d)" de [Azimut Cheng](https://sketchfab.com/AzimutCheng), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) (agrandada, pintada de rojo, con las ruedas separadas y la malla aligerada).
 - Motoneta: "[2004 Yamaha Vino 50 (XC50R/SA26J/5ST)](https://sketchfab.com/3d-models/2004-yamaha-vino-50-xc50rsa26j5st-46780b20bca2462e95d314227623ae66)" de jmadden64, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) (agrandada a una 125-150, sin caballete, con las ruedas separadas y las texturas achicadas).
 - Piloto: "[Biker](https://sketchfab.com/3d-models/biker-1594447c9f2d4b618dd59fd3272b6db6)" de Idris.Abass, hecho con [Ready Player Me](https://readyplayer.me); publicado como CC BY 4.0, y los avatares de Ready Player Me van bajo [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es) (sin fines comerciales). Texturas achicadas y postura armada por código.
-- Sonido: el motor y los efectos se sintetizan en el navegador (`js/sonido.js`), sin grabaciones.
+- Sonido del motor: "[Startup, Idle & Rev](https://opengameart.org/content/engines-startup-idle-rev)" de IkBenAnders, CC-BY-SA 3.0 (los lazos recortados de `assets/sonidos/` quedan con esa licencia). Los efectos se sintetizan en el navegador.
 - [three.js](https://threejs.org/), licencia MIT.
 
 ## Aviso
