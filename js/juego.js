@@ -4,6 +4,7 @@ import * as R from './recorrido.js';
 import { Moto } from './moto.js';
 import { VEHICULOS, FICHAS, VISTAS, cargarVehiculo } from './vehiculos.js';
 import { Examen, INTENTOS } from './examen.js';
+import { prenderSonido, tipoSonido, sonarMotor, efecto } from './sonido.js';
 import { leerEntrada, armarMandos, cartel, tablero, ponerTipo, inclinar, inclinacion } from './interfaz.js';
 
 // Argumentos de prueba en la dirección: ?auto=1 (maneja solo), ?cam=1|3, ?sim=SEG (adelanta SEG segundos),
@@ -274,7 +275,7 @@ const esAuto = () => TIPO === 'auto';
 const sinEmbrague = () => TIPO !== 'cambios' && TIPO !== 'grande';
 function empezar(tipo) {
   TIPO = tipo;
-  ponerTipo(TIPO);
+  ponerTipo(TIPO); tipoSonido(TIPO);
   Object.assign(moto, new Moto(R.SALIDA.x, R.SALIDA.z, R.SALIDA.rumbo, TIPO));
   document.getElementById('elegir').classList.remove('visible');
   cargarVehiculo(tipo).then(armarMoto, e => console.log('ERROR moto', e));
@@ -391,31 +392,13 @@ function chocarBorde() {
   const z = Math.max(BORDE.z1 + m, Math.min(BORDE.z2 - m, moto.z));
   if (x !== moto.x || z !== moto.z) {
     moto.x = x; moto.z = z;
-    if (moto.v > 0.5) cartel('¡Te chocaste el alambrado!', reloj);
+    if (moto.v > 0.5) { cartel('¡Te chocaste el alambrado!', reloj); efecto('choque'); }
     moto.v = 0; moto.trabado = false;
   }
 }
 
-// ---- Sonido del motor: una grabación que se acelera con las rpm (se prende con el primer toque)
-let audio = null, fuente = null, volumen = null;
-function prenderSonido() {
-  if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
-  try {
-    audio = new AudioContext();
-    volumen = audio.createGain(); volumen.gain.value = 0; volumen.connect(audio.destination);
-    fetch('assets/sonidos/motor.wav').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(buf => {
-      fuente = audio.createBufferSource(); fuente.buffer = buf; fuente.loop = true;
-      fuente.connect(volumen); fuente.start();
-    });
-  } catch { audio = null; }
-}
-function sonar() {
-  if (!fuente) return;
-  const t = audio.currentTime;
-  // la grabación suena como un monocilíndrico a ~5200 rpm
-  fuente.playbackRate.setTargetAtTime(Math.max(0.12, moto.rpm / 5200), t, 0.03);
-  volumen.gain.setTargetAtTime(moto.rpm < 100 || (pausado && !repe) || !listo ? 0 : 0.18 + 0.35 * moto.acel, t, 0.05);
-}
+// ---- Sonido (js/sonido.js): se prende con el primer toque
+function sonar() { sonarMotor(moto.rpm, moto.acel, listo && !(pausado && !repe)); }
 
 // ---- Manejo automático para pruebas: sigue la línea con embrague y cambios, como una persona
 const LINEA = R.linea();
@@ -608,6 +591,8 @@ function pasoFisica() {
   if (r.tipo === 'aviso') { const i = r.texto.indexOf('. '); cartel(i > 0 ? r.texto.slice(0, i) : r.texto, reloj, 4.5, i > 0 ? r.texto.slice(i + 2) : ''); }
   if (r.tipo === 'falta') {
     if (r.cono != null) caidos.set(r.cono, { t: 0, dir: moto.rumbo });
+    efecto(r.cono != null ? 'cono' : r.pelotita != null ? 'pelotita' : r.texto === 'Se te cayó la moto' ? 'caida' : 'falta');
+    if (r.cono != null || r.pelotita != null || r.texto === 'Se te cayó la moto') setTimeout(() => efecto('falta'), 350);
     grabar(r.cono);
     moto.v = 0;
     const f = document.getElementById('falta');
@@ -620,7 +605,7 @@ function pasoFisica() {
     pausaHasta = reloj + 2.8;
     console.log('FALTA', examen.intento, r.texto, `x=${moto.x.toFixed(2)} z=${moto.z.toFixed(2)}`);
   }
-  if (r.tipo === 'aprobado') { cartel('¡Aprobado!', reloj, 2); setTimeout(mostrarResultado, 1200); }
+  if (r.tipo === 'aprobado') { cartel('¡Aprobado!', reloj, 2); efecto('aprobado'); setTimeout(mostrarResultado, 1200); }
 }
 
 // Llegando a la frenada del D, cuántos metros le faltan a la rueda de adelante para la línea, y "¡FRENÁ!" cuando
