@@ -23,6 +23,7 @@ export class Examen {
   // Empieza un intento: todo vuelve a la salida.
   reiniciar() {
     this.estado = 'manejando';
+    this.lineaD = null;       // metros entre la rueda de adelante y la línea al parar en el D (para el aviso)
     this.zigzag = 0;          // conos del zigzag pasados
     this.vueltaU = false;     // pasó por la izquierda del cono del medio de la U
     this.paroEnD = false;     // hizo la frenada del D
@@ -129,6 +130,7 @@ export class Examen {
     }
     if (moto.v < PARADA) {
       if (enD && px > R.FRENADA_X - ZONA_PARADA_D) {
+        this.lineaD = Math.max(0, R.FRENADA_X - px);
         if (px < R.FRENADA_X - R.FRENADA_TOLERANCIA) return this._falta('Frenaste antes de la línea');
         this.paroEnD = true; this.gracia = true; this.lento = 0; this.neutroPend = !moto.automatica;
         return { tipo: 'aviso', texto: moto.automatica ? 'Bien: frenada del D. Pie en el piso, después seguí'

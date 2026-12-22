@@ -4,7 +4,7 @@ import * as R from './recorrido.js';
 import { Moto } from './moto.js';
 import { VEHICULOS, FICHAS, VISTAS, cargarVehiculo } from './vehiculos.js';
 import { Examen, INTENTOS } from './examen.js';
-import { leerEntrada, armarMandos, cartel, tablero, ponerTipo } from './interfaz.js';
+import { leerEntrada, armarMandos, cartel, tablero, ponerTipo, inclinar, inclinacion } from './interfaz.js';
 
 // Argumentos de prueba en la dirección: ?auto=1 (maneja solo), ?cam=1|3, ?sim=SEG (adelanta SEG segundos),
 // ?linea=0, ?fija=x,y,z,mx,my,mz (cámara quieta mirando a un punto).
@@ -602,6 +602,8 @@ function pasoFisica() {
   if (++grabPaso % GRAB_CADA === 0) grabar();
   if (moto.aviso) { cartel(moto.aviso, reloj, 2.5); moto.aviso = ''; }
   const r = examen.paso(PASO, moto);
+  distanciaLinea();
+  revisarInclinar();
   if (!r) return;
   if (r.tipo === 'aviso') { const i = r.texto.indexOf('. '); cartel(i > 0 ? r.texto.slice(0, i) : r.texto, reloj, 4.5, i > 0 ? r.texto.slice(i + 2) : ''); }
   if (r.tipo === 'falta') {
@@ -620,6 +622,28 @@ function pasoFisica() {
   }
   if (r.tipo === 'aprobado') { cartel('¡Aprobado!', reloj, 2); setTimeout(mostrarResultado, 1200); }
 }
+
+// Llegando a la frenada del D, cuántos metros le faltan a la rueda de adelante para la línea, y "¡FRENÁ!" cuando
+// con los dos frenos (o el delantero solo, un poco justo) ya no queda más lugar que el que hace falta para parar.
+const FRENO_AVISO = 6;   // m/s²: algo menos que el delantero solo (6,5), así avisa con margen
+let distHasta = 0;
+function distanciaLinea() {
+  const d = document.getElementById('distancia');
+  const falta = R.FRENADA_X - moto.puntaDelantera()[0];
+  const enD = examen.vueltaU && !examen.paroEnD && moto.z >= R.MITAD && Math.cos(moto.rumbo) > 0.7;
+  const fmt = m => m.toFixed(m < 10 ? 1 : 0).replace('.', ',');
+  if (enD && falta < 30 && falta > -0.5 && examen.estado === 'manejando') {
+    const frenar = moto.v * moto.v / (2 * FRENO_AVISO) + moto.v * 0.15;   // + lo que tarda en apretarse el freno
+    const ya = moto.v > 1 && falta <= frenar + 0.5;
+    ponerDistancia(d, ya ? `¡FRENÁ! · ${fmt(Math.max(0, falta))} m` : `Línea a ${fmt(Math.max(0, falta))} m`, 'visible' + (ya ? ' ya' : ''));
+    distHasta = reloj + 2.5;
+  } else if (examen.paroEnD && examen.lineaD != null && reloj < distHasta) {
+    ponerDistancia(d, examen.lineaD < 0.05 ? 'Justo en la línea' : `Quedaste a ${fmt(examen.lineaD)} m de la línea`, 'visible bien');
+  } else if (examen.estado === 'falta' && examen.lineaD != null && examen.faltas.at(-1) === 'Frenaste antes de la línea' && reloj < distHasta) {
+    ponerDistancia(d, `Quedaste a ${fmt(examen.lineaD)} m de la línea`, 'visible antes');
+  } else if (d.className) d.className = '';
+}
+function ponerDistancia(d, texto, clase) { if (d.textContent !== texto) d.textContent = texto; if (d.className !== clase) d.className = clase; }
 
 function dibujar(dt) {
   motoNodo.position.set(moto.x, 0, moto.z);
@@ -691,6 +715,7 @@ menu.addEventListener('click', e => {
   const que = e.target.dataset?.menu;
   if (!que) { if (e.target === menu) abrirMenu(false); return; }
   if (que === 'seguir') abrirMenu(false);
+  if (que === 'inclinar') prenderInclinar(!inclinacion().prendido, true);
   if (que === 'repe') { menu.classList.remove('visible'); verRepe(); }
   if (que === 'mapa') { menu.classList.remove('visible'); verMapa(); }
   if (que === 'otra') { abrirMenu(false); rendirDeNuevo(); }
@@ -704,6 +729,33 @@ addEventListener('keydown', e => {
   if (document.getElementById('resultado').classList.contains('visible') || !listo) return;
   abrirMenu(!pausado);
 });
+// ---- Doblar inclinando el celu (se prende en el menú y queda guardado)
+const tactil = matchMedia('(pointer: coarse)').matches;
+async function prenderInclinar(si, avisar) {
+  const ok = await inclinar(si);
+  const b = menu.querySelector('[data-menu=inclinar]');
+  b.textContent = 'Doblar inclinando el celu: ' + (ok ? 'SÍ' : 'NO'); b.classList.toggle('prendido', ok);
+  guardar('inclinar', ok ? '1' : '0');
+  if (avisar && si && !ok) cartel('No se pudo usar la inclinación', reloj, 4, 'Este celular o navegador no da el giro del teléfono');
+  else if (avisar && ok) cartel('Doblás inclinando el celu', reloj, 5, 'Poquito, como un volante: si lo inclinás mucho se pone vertical');
+}
+if (tactil && leer('inclinar') === '1') prenderInclinar(true, false);   // en el iPhone el permiso necesita un toque: queda en NO
+// Si el celu pasa a vertical manejando (por inclinarlo de más), se pausa en vez de seguir sin poder ver
+matchMedia('(orientation: portrait)').addEventListener('change', e => {
+  if (e.matches && tactil && listo && !pausado && !repe && examen.estado === 'manejando') abrirMenu(true);
+});
+let pistaInclinar = !tactil || leer('pistaInclinar') === '1', avisoTorcido = 0;
+function revisarInclinar() {
+  if (!pistaInclinar && reloj > 9 && !document.getElementById('cartel').classList.contains('visible')) {
+    pistaInclinar = true; guardar('pistaInclinar', '1');
+    if (!inclinacion().prendido) cartel('También podés doblar inclinando el celu', reloj, 6, 'Prendelo en el menú ☰');
+  }
+  const i = inclinacion();
+  if (i.prendido && i.eje != null && Math.abs(i.grados) > 32 && reloj > avisoTorcido) {
+    avisoTorcido = reloj + 6; cartel('No lo inclines tanto', reloj, 2.5, 'Se puede dar vuelta la pantalla');
+  }
+}
+
 function rendirDeNuevo() {
   document.getElementById('resultado').classList.remove('visible');
   document.getElementById('falta').classList.remove('visible');

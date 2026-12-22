@@ -1,5 +1,5 @@
 // Mandos en pantalla al estilo de una consola portátil, repartidos como en una moto de verdad:
-//   L = embrague (mano izquierda: deslizar ↓ suelta de a poco)   R = freno delantero (mano derecha)
+//   L = embrague (mano izquierda: deslizar ↓ suelta de a poco)   R = los dos frenos (freno combinado; Mauri, 22 dic)
 //   ▲▼ al lado del rombo = pedal de cambios (los toca el pulgar derecho al soltar el gas) ACEL = puño del acelerador (mano derecha)
 //   cruceta ◀▶ y palanca = manubrio (así el pulgar izquierdo queda para L y doblar)        FRENO = freno trasero (pie derecho)
 //   START = arranque                        CÁM y LÍNEA = cámara y línea del recorrido
@@ -11,6 +11,43 @@ const est = {
   arranque: false, // se apretó START
 };
 const tec = { acel: false, embrague: false, frenoD: false, frenoT: false, izq: false, der: false };
+// Mando (joystick) por Bluetooth en el celular o USB en la compu, con la distribución estándar de la Gamepad API
+// (Mauri, 22 dic: "con joystick yo creo que sí va"): RT acelera (analógico), LT freno delantero, A o B freno trasero,
+// LB embrague (sin embrague: freno trasero), palanca izquierda o cruceta ◀▶ doblan, Y o cruceta ▲ sube cambio,
+// X o cruceta ▼ baja, START arranca, SELECT/VIEW abre el menú, clic de la palanca derecha cámara, de la izquierda línea.
+const pad = { acel: 0, frenoD: false, frenoT: false, embrague: false, izq: false, der: false, eje: null };
+
+// Doblar inclinando el celular como un volante (22 dic: "más de 2 dedos en la pantalla"): libera el pulgar izquierdo.
+// Del giro del celu (beta, gamma) sale hacia dónde cae la gravedad en el plano de la pantalla; el ángulo de esa caída
+// respecto de la vertical de la pantalla es lo inclinado del volante. Lleno a 18°: así no hace falta inclinarlo tanto
+// como para que el celu pase a vertical (pasa a ~45-60° según el teléfono; si pasa, el juego se pausa).
+const INCL_ZONA = 2.5, INCL_LLENO = 18;   // grados
+const incl = { prendido: false, grados: 0, eje: null };
+function alInclinar(e) {
+  if (e.beta == null || e.gamma == null) return;
+  const r = Math.PI / 180, b = e.beta * r, g = e.gamma * r;
+  const ang = ((screen.orientation?.angle ?? window.orientation ?? 0) % 360 + 360) % 360;
+  if (ang === 0 || ang === 180) { incl.eje = null; incl.grados = 0; return; }   // vertical: no se dobla
+  const t = ang * r, dx = Math.cos(b) * Math.sin(g), dy = -Math.sin(b);   // gravedad en el celu (x derecha, y arriba)
+  const sx = dx * Math.cos(t) - dy * Math.sin(t), sy = dx * Math.sin(t) + dy * Math.cos(t);   // en la pantalla
+  if (Math.hypot(sx, sy) < 0.25) { incl.eje = null; incl.grados = 0; return; }   // casi acostado: no se sabe para dónde está
+  const a = Math.atan2(sx, -sy) / r;
+  incl.grados = a;
+  const k = Math.max(0, Math.min(1, (Math.abs(a) - INCL_ZONA) / (INCL_LLENO - INCL_ZONA))) * Math.sign(a);
+  incl.eje = incl.eje == null ? k : incl.eje + (k - incl.eje) * 0.35;   // un poco suavizado
+}
+// Se prende desde el menú (en el iPhone el permiso se pide con un toque). Devuelve si quedó prendido.
+export async function inclinar(si) {
+  if (si) {
+    try { if (typeof DeviceOrientationEvent?.requestPermission === 'function' && await DeviceOrientationEvent.requestPermission() !== 'granted') return false; }
+    catch { return false; }
+    addEventListener('deviceorientation', alInclinar);
+    try { screen.orientation?.lock?.('landscape').catch(() => { }); } catch { }
+  } else { removeEventListener('deviceorientation', alInclinar); incl.eje = null; }
+  incl.prendido = si;
+  return si;
+}
+export const inclinacion = () => incl;
 // Motoneta automática y moto tipo Wave: no hay palanca de embrague; L es el freno trasero (en la motoneta está en la
 // mano izquierda; en la Wave es el pedal derecho, pero en el celular queda mejor a la izquierda). La motoneta además
 // no tiene cambios ni START (arranca sola).
@@ -67,6 +104,12 @@ export function armarMandos({ camara, linea, primerToque }) {
     est.eje = Math.abs(x) < 0.08 ? 0 : x;
     perilla.style.transform = `translate(calc(-50% + ${x * 40}%), calc(-50% + ${y * 40}%))`;
   }, () => { est.eje = null; perilla.style.transform = ''; });
+  // Inclinando el celu, la perilla muestra cuánto se está doblando
+  const mostrarIncl = () => {
+    requestAnimationFrame(mostrarIncl);
+    if (est.eje == null && incl.prendido) perilla.style.transform = `translate(calc(-50% + ${(incl.eje ?? 0) * 40}%), -50%)`;
+  };
+  mostrarIncl();
 
   // Acelerador: al tocar abre un 25 %; deslizando el dedo hacia arriba abre más y hacia abajo cierra (como girar el puño).
   const acel = document.getElementById('b-acel'), relleno = acel.querySelector('.relleno');
@@ -113,14 +156,47 @@ export function armarMandos({ camara, linea, primerToque }) {
   });
   addEventListener('keyup', e => { if (teclas[e.code]) tec[teclas[e.code]] = false; });
   addEventListener('blur', () => { for (const k in tec) tec[k] = false; });
+  if (navigator.getGamepads) leerMando({ camara, linea, primerToque });
+  addEventListener('pointerdown', () => document.body.classList.remove('con-mando'), true);
+}
+
+// El mando se lee en cada cuadro (también con el menú abierto, para poder cerrarlo con SELECT).
+function leerMando({ camara, linea, primerToque }) {
+  let antes = [];
+  const vuelta = () => {
+    requestAnimationFrame(vuelta);
+    const m = [...navigator.getGamepads()].find(g => g && g.connected);
+    if (!m) { if (antes.length) { Object.assign(pad, { acel: 0, frenoD: false, frenoT: false, embrague: false, izq: false, der: false, eje: null }); antes = []; } return; }
+    const b = i => m.buttons[i] ? m.buttons[i].value > 0.3 || m.buttons[i].pressed : false;
+    const toco = i => b(i) && !antes[i];
+    const x = m.axes[0] || 0;
+    pad.acel = Math.max(m.buttons[7]?.value || 0, 0);
+    pad.frenoD = b(6);
+    pad.frenoT = b(0) || b(1);
+    pad.embrague = b(4);
+    pad.izq = b(14); pad.der = b(15);
+    pad.eje = Math.abs(x) > 0.15 ? Math.sign(x) * (Math.abs(x) - 0.15) / 0.85 : null;
+    if (toco(3) || toco(12)) est.cambios++;
+    if (toco(2) || toco(13)) est.cambios--;
+    if (toco(9)) est.arranque = true;
+    if (toco(11)) camara();
+    if (toco(10)) linea();
+    if (toco(8)) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+    if (m.buttons.some((_, i) => toco(i))) { primerToque?.(); document.body.classList.add('con-mando'); }
+    antes = m.buttons.map((_, i) => b(i));
+  };
+  vuelta();
 }
 
 // Lo que se pide en este paso. Los toques del pedal y el arranque se entregan una sola vez.
 export function leerEntrada() {
   const e = {
-    acel: Math.max(est.acel, tec.acel ? 1 : 0), palanca: automatica ? null : est.palanca, embrague: !automatica && tec.embrague,
-    frenoD: est.frenoD || tec.frenoD, frenoT: est.frenoT || tec.frenoT || est.frenoL || (automatica && tec.embrague),
-    izq: est.izq || tec.izq, der: est.der || tec.der, eje: est.eje,
+    acel: Math.max(est.acel, tec.acel ? 1 : 0, pad.acel), palanca: automatica ? null : est.palanca,
+    embrague: !automatica && (tec.embrague || pad.embrague),
+    frenoD: est.frenoD || tec.frenoD || pad.frenoD,
+    frenoT: est.frenoT || est.frenoD || tec.frenoT || est.frenoL || pad.frenoT || (automatica && (tec.embrague || pad.embrague)),
+    izq: est.izq || tec.izq || pad.izq, der: est.der || tec.der || pad.der,
+    eje: est.eje ?? pad.eje ?? (est.izq || est.der || tec.izq || tec.der || pad.izq || pad.der || !incl.prendido ? null : incl.eje),
     cambios: est.cambios, arranque: est.arranque,
   };
   est.cambios = 0; est.arranque = false;
