@@ -24,6 +24,7 @@ export class Examen {
   reiniciar() {
     this.estado = 'manejando';
     this.lineaD = null;       // metros entre la rueda de adelante y la línea al parar en el D (para el aviso)
+    this.maxD = 0;            // la más rápida que fue en el D (para ver si fue a fondo)
     this.zigzag = 0;          // conos del zigzag pasados
     this.vueltaU = false;     // pasó por la izquierda del cono del medio de la U
     this.paroEnD = false;     // hizo la frenada del D
@@ -96,6 +97,7 @@ export class Examen {
 
     // 4. Frenar mal: la rueda de adelante no puede pasar la línea del D ni la franja de llegada
     const enD = this.vueltaU && !this.paroEnD;
+    if (enD && z >= R.MITAD) this.maxD = Math.max(this.maxD, moto.v);
     if (enD && px > R.FRENADA_X + 0.05) return this._falta('Te pasaste de la línea de frenada');
     const franja1 = R.LLEGADA.x - R.LLEGADA.franja / 2, franja2 = R.LLEGADA.x + R.LLEGADA.franja / 2;
     if (this.paroEnD && !this.paroFinal && px > franja2 + 0.05) return this._falta('Te pasaste de la franja de llegada');
@@ -131,6 +133,7 @@ export class Examen {
     if (moto.v < PARADA) {
       if (enD && px > R.FRENADA_X - ZONA_PARADA_D) {
         this.lineaD = Math.max(0, R.FRENADA_X - px);
+        if (this.maxD < R.A_FONDO) return this._falta('No fuiste a fondo en el D', { maxD: this.maxD });
         if (px < R.FRENADA_X - R.FRENADA_TOLERANCIA) return this._falta('Frenaste antes de la línea');
         this.paroEnD = true; this.gracia = true; this.lento = 0; this.neutroPend = !moto.automatica;
         return { tipo: 'aviso', texto: moto.automatica ? 'Bien: frenada del D. Pie en el piso, después seguí'

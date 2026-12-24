@@ -409,8 +409,21 @@ function sonar() { sonarMotor(moto.rpm, moto.acel, listo && !(pausado && !repe))
 // ---- Manejo automático para pruebas: sigue la línea con embrague y cambios, como una persona
 const LINEA = R.linea();
 const GANANCIA_BOT = Number(P.get('gb')) || 1.3;
-const A = { i: 0, frenadoHasta: 0, embHasta: 0, toques: 0 };
+const A = { i: 0, frenadoHasta: 0, embHasta: 0, toques: 0, frenandoD: false };
+// En la frenada del D el piloto dosifica el freno como una persona que mira la línea: suelta cuando con lo que le queda
+// de lugar ya para frenando suave, y vuelve a apretar cuando no (la tolerancia es de 10 cm; 24 dic).
 function autoEntrada() {
+  const e = autoEntrada0();
+  if (A.frenandoD && !examen.paroEnD) {
+    e.acel = 0;
+    if (!moto.automatica && !moto.semi) { e.embrague = true; e.palanca = 0; }   // embrague apretado toda la frenada: sin empuje del motor
+    const resta = R.FRENADA_X - moto.puntaDelantera()[0] - moto.v * 0.1;   // menos lo que tarda en apretar el freno
+    const suelta = moto.v > 0.3 && resta > 0.02 && moto.v * moto.v / (2 * resta) < 3;
+    e.frenoD = e.frenoT = !suelta;
+  }
+  return e;
+}
+function autoEntrada0() {
   let md = 1e9, mejor = A.i;
   for (let i = A.i; i < Math.min(LINEA.length, A.i + 40); i++) {
     const d = Math.hypot(LINEA[i][0] - moto.x, LINEA[i][1] - moto.z);
@@ -428,8 +441,9 @@ function autoEntrada() {
   if (z < R.MITAD && x > 46) quiere = 9;
   if (x < 14 && !(z >= R.MITAD && x > 8)) quiere = 2.1;          // vuelta en U, muy cerrada
   if (z >= R.MITAD && x > 12 && x < R.FRENADA_X && !A.frenadoHasta) {
-    const resta = R.FRENADA_X - (x + 0.913);
-    quiere = resta < moto.v * moto.v / (2 * 6.0) + 0.9 ? 0 : 99;   // a fondo hasta la frenada
+    const resta = R.FRENADA_X - 0.04 - moto.puntaDelantera()[0];
+    if (resta < moto.v * moto.v / (2 * 6.0) + 0.9) A.frenandoD = true;
+    quiere = A.frenandoD ? 0 : 99;   // a fondo hasta la frenada
     if (quiere === 0 && moto.v < 0.05) A.frenadoHasta = reloj + 1.5;
   }
   if (A.frenadoHasta && reloj < A.frenadoHasta) quiere = 0;
@@ -518,7 +532,7 @@ function volverALaSalida() {
   grab = [];
   Object.assign(moto, new Moto(R.SALIDA.x, R.SALIDA.z, R.SALIDA.rumbo, TIPO));
   caidos.clear(); ponerConos();
-  Object.assign(A, { i: 0, frenadoHasta: 0, embHasta: 0, toques: 0 });
+  Object.assign(A, { i: 0, frenadoHasta: 0, embHasta: 0, toques: 0, frenandoD: false });
   camIniciada = false; tramoVisto = 'Recta'; tramoActual = null;
   pastilla(R.TRAMOS.find(t => t.nombre === 'Recta'));
   cartel('Intento ' + examen.intento + ' de ' + INTENTOS, reloj, 2.5, esAuto() ? 'Acelerá de a poco' : TIPO === 'semi' ? '▲ primera y acelerá de a poco' : '▼ primera y soltá L de a poco');
@@ -620,16 +634,24 @@ function pasoFisica() {
 // Llegando a la frenada del D, cuántos metros le faltan a la rueda de adelante para la línea, y "¡FRENÁ!" cuando
 // con los dos frenos (o el delantero solo, un poco justo) ya no queda más lugar que el que hace falta para parar.
 const FRENO_AVISO = 6;   // m/s²: algo menos que el delantero solo (6,5), así avisa con margen
-let distHasta = 0;
+let distHasta = 0, desacel = 0, vAntes = 0;
 function distanciaLinea() {
+  desacel += ((vAntes - moto.v) / PASO - desacel) * 0.15; vAntes = moto.v;   // cuánto está frenando (suavizado)
   const d = document.getElementById('distancia');
   const falta = R.FRENADA_X - moto.puntaDelantera()[0];
   const enD = examen.vueltaU && !examen.paroEnD && moto.z >= R.MITAD && Math.cos(moto.rumbo) > 0.7;
   const fmt = m => m.toFixed(m < 10 ? 1 : 0).replace('.', ',');
   if (enD && falta < 30 && falta > -0.5 && examen.estado === 'manejando') {
     const frenar = moto.v * moto.v / (2 * FRENO_AVISO) + moto.v * 0.15;   // + lo que tarda en apretarse el freno
-    const ya = moto.v > 1 && falta <= frenar + 0.5;
-    ponerDistancia(d, ya ? `¡FRENÁ! · ${fmt(Math.max(0, falta))} m` : `Línea a ${fmt(Math.max(0, falta))} m`, 'visible' + (ya ? ' ya' : ''));
+    const m = fmt(Math.max(0, falta));
+    // frenando: dónde va a quedar con lo que está frenando ahora (la tolerancia es de 10 cm, así que hay que dosificar)
+    const frena = moto.frenoD + moto.frenoT > 0.3 && moto.v > 1 && desacel > 0.5;
+    const sobra = frena ? falta - moto.v * moto.v / (2 * desacel) : 0;
+    if (frena && sobra > 0.5) ponerDistancia(d, `Aflojá un poco · ${m} m`, 'visible antes');
+    else if (frena && sobra < -0.05) ponerDistancia(d, `¡Más freno! · ${m} m`, 'visible ya');
+    else if (frena) ponerDistancia(d, `Así · ${m} m`, 'visible bien');
+    else if (moto.v > 1 && falta <= frenar + 0.5) ponerDistancia(d, `¡FRENÁ! · ${m} m`, 'visible ya');
+    else ponerDistancia(d, `Línea a ${m} m`, 'visible');
     distHasta = reloj + 2.5;
   } else if (examen.estado === 'falta' && examen.lineaD != null && examen.faltas.at(-1) === 'Frenaste antes de la línea' && reloj < distHasta) {
     ponerDistancia(d, `Quedaste a ${fmt(examen.lineaD)} m de la línea`, 'visible antes');

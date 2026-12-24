@@ -17,7 +17,7 @@ Simulador 3D para practicar desde el celular el examen práctico de moto de Río
 - En el celular, pocos botones: L (embrague) y R arriba, la palanca para doblar a la izquierda y ▲▼, FRENO y ACEL a la derecha. START aparece solo si se apaga el motor.
 - En el celular, R frena con los dos frenos a la vez (como el freno combinado de muchas motos chicas), así un pulgar frena y el otro maneja el embrague. FRENO sigue siendo solo el trasero, para las maniobras lentas.
 - En el celular también se puede doblar inclinando el teléfono como un volante: se prende en el menú ☰ ("Doblar inclinando el celu"). Va inclinado poquito: a 18° ya dobla a fondo. Si se lo inclina mucho, la pantalla puede pasar a vertical; en ese caso el juego se pausa solo.
-- En la frenada del D, un cartel cuenta los metros que faltan para la línea, se pone rojo con "¡FRENÁ!" cuando ya no queda más lugar que el que hace falta para parar y, al quedar quieto, el cartel dice a cuántos metros de la línea quedaste.
+- Frenada del D como en el examen: hay que ir a fondo (por lo menos 30 km/h) y dejar la rueda de adelante justo en la línea (hasta 10 cm antes). Un cartel cuenta los metros que faltan, se pone rojo con "¡FRENÁ!" cuando hay que frenar, mientras frenás dice "Aflojá un poco", "¡Más freno!" o "Así" y, al quedar quieto, a cuántos metros de la línea quedaste.
 - Menú de pausa (Esc en la compu, ☰ en el celular): repetición del intento, mapa del playón con lo que hiciste, rendir de nuevo y elegir otra moto.
 
 ## Controles en la compu

@@ -22,7 +22,8 @@ export const U_RADIO = 2.5;
 
 // Tramo D: a fondo y frenada de emergencia. La rueda de adelante queda al ras de la línea, sin pasarse.
 export const FRENADA_X = 56;
-export const FRENADA_TOLERANCIA = 1.0;   // metros antes de la línea que todavía valen (a confirmar)
+export const A_FONDO = 30 / 3.6;          // m/s: en el D hay que llegar por lo menos a 30 km/h antes de frenar (Juan, 24 dic: no ir a fondo es falta)
+export const FRENADA_TOLERANCIA = 0.10;  // metros antes de la línea que todavía valen (Juan, 24 dic: "justo en la línea"; antes 1 m)
 
 // Tramo F: pasillo de pelotitas alrededor de una columna de conos.
 export const F_COLUMNA_X = 69;
