@@ -118,11 +118,11 @@ export function linea() {
 // cambios: a qué km/h se ilumina el botón ▲ para pasar a 2ª, 3ª...
 // sugA, consejoA: lo mismo para la motoneta automática (sin marchas ni embrague; si falta consejoA, va consejo).
 export const TRAMOS = [
-  { nombre: 'Dos ochos sin apoyar el pie', sug: '1ª · 6 a 10 km/h', consejo: 'Embrague a medias, gas parejo y freno trasero suave', sugA: '6 a 10 km/h', consejoA: 'Gas parejo y freno trasero suave', dentro: (x, z) => z < -0.3 },
+  { nombre: 'Dos ochos sin apoyar el pie', sug: '1ª · 6 a 10 km/h', consejo: 'Embrague a medias y freno trasero suave', sugA: '6 a 10 km/h', consejoA: 'Gas parejo y freno trasero suave', dentro: (x, z) => z < -0.3 },
   { nombre: 'Recta', sug: '1ª · 10 a 15 km/h', consejo: '', sugA: '10 a 15 km/h', dentro: (x, z) => z < MITAD && x > 43 },
   { nombre: 'Zigzag', sug: '1ª · 10 a 15 km/h', consejo: '', sugA: '10 a 15 km/h', dentro: (x, z) => z < MITAD && x <= 43 && x > 22 },
-  { nombre: 'Vuelta en U', sug: '1ª · 6 a 10 km/h', consejo: 'Embrague a medias, gas parejo y freno trasero suave', sugA: '6 a 10 km/h', consejoA: 'Gas parejo y freno trasero suave', dentro: (x, z) => x <= 12 },
-  { nombre: 'A fondo y frená en la línea', sug: '2ª a 25 · 3ª a 40 km/h', cambios: [25, 40], consejo: 'Rueda de adelante en la línea blanca, al final de los conos', sugA: 'a fondo', consejoA: 'Rueda de adelante en la línea blanca, al final de los conos', dentro: (x, z) => z >= MITAD && x > 12 && x <= 58 },
-  { nombre: 'Pasillo de pelotitas', sug: '1ª · 6 a 10 km/h', consejo: 'Embrague a medias, gas parejo y freno trasero suave', sugA: '6 a 10 km/h', consejoA: 'Gas parejo y freno trasero suave', dentro: (x, z) => z >= MITAD - 1 && x > 58 && x <= 78 },
+  { nombre: 'Vuelta en U', sug: '1ª · 6 a 10 km/h', consejo: 'Embrague a medias y freno trasero suave', sugA: '6 a 10 km/h', consejoA: 'Gas parejo y freno trasero suave', dentro: (x, z) => x <= 12 },
+  { nombre: 'A fondo y frená en la línea', sug: '2ª a 25 · 3ª a 40 km/h', cambios: [25, 40], consejo: 'Rueda de adelante justo en la línea', sugA: 'a fondo', consejoA: 'Rueda de adelante justo en la línea', dentro: (x, z) => z >= MITAD && x > 12 && x <= 58 },
+  { nombre: 'Pasillo de pelotitas', sug: '1ª · 6 a 10 km/h', consejo: 'Embrague a medias y freno trasero suave', sugA: '6 a 10 km/h', consejoA: 'Gas parejo y freno trasero suave', dentro: (x, z) => z >= MITAD - 1 && x > 58 && x <= 78 },
   { nombre: 'Frená en la franja', sug: '1ª · despacio', consejo: 'Frená hasta 0 en la franja', sugA: 'despacio', dentro: (x, z) => x > 78 && z >= MITAD - 1 },
 ];

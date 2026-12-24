@@ -134,14 +134,14 @@ export class Examen {
         if (px < R.FRENADA_X - R.FRENADA_TOLERANCIA) return this._falta('Frenaste antes de la línea');
         this.paroEnD = true; this.gracia = true; this.lento = 0; this.neutroPend = !moto.automatica;
         return { tipo: 'aviso', texto: moto.automatica ? 'Bien: frenada del D. Pie en el piso, después seguí'
-          : 'Bien: frenada del D. Pie en el piso y punto muerto (▲▼), después primera y seguí' };
+          : 'Bien: frenada del D. Pie en el piso y punto muerto (▲▼)' };
       }
       if (this.paroEnD && !this.paroFinal && x > 80) {
         if (this.pelotitas < 2) return this._falta('No hiciste el pasillo de pelotitas');
         if (px < franja1) return this._falta('Frenaste antes de la franja');
         this.paroFinal = true; this.gracia = true; this.lento = 0; this.neutroPend = !moto.automatica;
-        return { tipo: 'aviso', texto: moto.automatica ? 'Bien. Pie en el piso. Después, dos ochos sin apoyar el pie'
-          : 'Bien. Pie en el piso y punto muerto. Después, dos ochos sin apoyar el pie' };
+        return { tipo: 'aviso', texto: moto.automatica ? 'Bien. Ahora, dos ochos sin apoyar el pie'
+          : 'Bien. Punto muerto y después los dos ochos' };
       }
     }
     // Se apaga el motor: siempre es falta una vez que salió (en las frenadas, poné punto muerto o

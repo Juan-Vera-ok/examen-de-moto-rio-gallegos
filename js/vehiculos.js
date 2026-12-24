@@ -33,10 +33,10 @@ export function cargarVehiculo(tipo) {
 // (o con ?moto=cambios|auto en las pruebas). Cada uno viene en un .json con el .glb en base64 (así se puede
 // servir en cualquier lado), con las ruedas en nodos propios (rueda_tras, rueda_del).
 export const VEHICULOS = {
-  grande: { modelo: 'assets/moto.json', salida: ['Para salir', 'Es una 900: soltá L muy de a poco y con poco gas'] },
-  cambios: { modelo: 'assets/moto150.json', preparar: prepararTitan, salida: ['Para salir', 'L apretado, ▼ primera, un toque de ACEL y deslizá L hacia abajo despacio'] },
-  semi: { modelo: 'assets/motowave.json', preparar: prepararCub, salida: ['Para salir', '▲ primera (no tiene embrague) y acelerá de a poco'] },
-  auto: { modelo: 'assets/motoneta.json', salida: ['Para salir', 'Acelerá de a poco con ACEL: la motoneta no tiene cambios'], preparar: prepararMotoneta },
+  grande: { modelo: 'assets/moto.json', salida: ['Para salir', 'Soltá L muy de a poco, con poco gas'] },
+  cambios: { modelo: 'assets/moto150.json', preparar: prepararTitan, salida: ['Para salir', 'L apretado, ▼ primera y soltá L despacio'] },
+  semi: { modelo: 'assets/motowave.json', preparar: prepararCub, salida: ['Para salir', '▲ primera y acelerá (no tiene embrague)'] },
+  auto: { modelo: 'assets/motoneta.json', salida: ['Para salir', 'Acelerá de a poco con ACEL'], preparar: prepararMotoneta },
 };
 // La moto de calle 150 (director, 15 dic: "quiero otra moto como la mía, una Motomel S2 150"): "Honda Titan 160" de
 // Crimson. Viene más grande que la real (entre ejes 1,75): se achica a 1,31 m. Las dos cubiertas vienen en una sola

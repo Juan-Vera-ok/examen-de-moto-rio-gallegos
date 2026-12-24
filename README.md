@@ -13,7 +13,8 @@ Simulador 3D para practicar desde el celular el examen práctico de moto de Río
 - Ficha de cada vehículo al elegir: cilindrada, potencia, peso, caja y velocidad máxima (las de la simulación), con las vistas frontal, lateral izquierda y superior por el método ISO (E) de la norma IRAM 4501, más una isométrica.
 - Un examinador que marca las faltas (tocar un cono, salirse del recorrido, apoyar el pie, que se apague la moto, no poner punto muerto en las frenadas, frenar mal) con 3 intentos y hoja de aprobado o desaprobado.
 - Controles en pantalla para el celular acostado, repartidos como en una moto: embrague y manubrio con el pulgar izquierdo; acelerador, frenos y cambios con el derecho.
-- Cámara desde el casco o detrás de la moto, y una línea del recorrido en el piso que se puede apagar.
+- Cámara desde el casco o detrás de la moto, y una línea del recorrido en el piso que se puede apagar (en el celular, las dos desde el menú ☰).
+- En el celular, pocos botones: L (embrague) y R arriba, la palanca para doblar a la izquierda y ▲▼, FRENO y ACEL a la derecha. START aparece solo si se apaga el motor.
 - En el celular, R frena con los dos frenos a la vez (como el freno combinado de muchas motos chicas), así un pulgar frena y el otro maneja el embrague. FRENO sigue siendo solo el trasero, para las maniobras lentas.
 - En el celular también se puede doblar inclinando el teléfono como un volante: se prende en el menú ☰ ("Doblar inclinando el celu"). Va inclinado poquito: a 18° ya dobla a fondo. Si se lo inclina mucho, la pantalla puede pasar a vertical; en ese caso el juego se pausa solo.
 - En la frenada del D, un cartel cuenta los metros que faltan para la línea, se pone rojo con "¡FRENÁ!" cuando ya no queda más lugar que el que hace falta para parar y, al quedar quieto, el cartel dice a cuántos metros de la línea quedaste.

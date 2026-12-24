@@ -39,23 +39,18 @@
 </div>
 <div id="cartel"></div>
 <div id="distancia"></div>
-<!-- Controles al estilo de una consola portátil: cruceta y palanca a la izquierda, cuatro botones en rombo a la derecha -->
+<!-- Controles (24 dic, menos cosas en pantalla): palanca a la izquierda; a la derecha ▲▼, FRENO y ACEL. Cámara y línea, en el menú -->
 <button id="b-l" class="gatillo izq"><span class="relleno"></span><span class="txt">L<small>embrague · deslizá ↓</small></span></button>
 <button id="b-r" class="gatillo der">R<small>frena con los dos</small></button>
 <button id="b-start" class="start">START</button>
 <div id="controles">
   <div class="mando izquierdo">
-    <div id="cruceta" class="cruceta" aria-label="Cruceta">
-      <span class="flecha izq">◀</span><span class="flecha der">▶</span>
-    </div>
     <div id="palanca" class="palanca" aria-label="Palanca"><div class="perilla"></div></div>
   </div>
   <div class="mando derecho">
     <div class="rombo">
       <div class="cambios"><button id="b-sube" class="cambio">▲<small>cambio</small></button><button id="b-baja" class="cambio"><small>cambio</small>▼</button></div>
-      <button id="b-camara" class="boton arriba" title="Cambiar cámara">CÁM</button>
       <button id="b-freno" class="boton izq freno">FRENO<small>trasero</small></button>
-      <button id="b-linea" class="boton der" title="Línea del recorrido">LÍNEA</button>
       <button id="b-acel" class="boton abajo acel"><span class="relleno"></span><span class="txt">ACEL<small>deslizá ↑</small></span></button>
     </div>
   </div>
@@ -70,8 +65,10 @@
     <button data-menu="mapa">Ver mapa</button>
     <button data-menu="otra">Rendir de nuevo</button>
     <button data-menu="elegir">Elegir otra moto</button>
+    <button data-menu="camara">Cámara: de atrás</button>
+    <button data-menu="linea">Línea del recorrido: SÍ</button>
     <button data-menu="inclinar" class="solo-celu">Doblar inclinando el celu: NO</button>
-    <small class="solo-celu">Inclinalo poquito, como un volante. Si lo inclinás mucho la pantalla se pone vertical y el juego se pausa.</small>
+    <small class="solo-celu">Poquito, como un volante: si lo inclinás mucho se pone vertical y se pausa.</small>
     <small class="solo-compu">En la compu: Esc abre y cierra este menú</small>
   </div>
 </div>

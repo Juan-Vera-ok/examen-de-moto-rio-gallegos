@@ -66,21 +66,11 @@ body.con-mando #controles, body.con-mando .gatillo, body.con-mando .start { disp
   display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
   --t: clamp(130px, 42vh, 180px); }
 .mando { pointer-events: auto; position: relative; touch-action: none; }
-.mando.izquierdo { width: calc(var(--t) * 1.2); height: calc(var(--t) * 1.45); }
+.mando.izquierdo { width: calc(var(--t) * 0.8); height: calc(var(--t) * 0.8); margin-bottom: calc(var(--t) * 0.15); }
 .mando.derecho { width: var(--t); height: var(--t); margin-bottom: calc(var(--t) * 0.2); }
 
-.cruceta { position: absolute; top: 0; left: calc(var(--t) * 0.2); width: var(--t); height: var(--t); touch-action: none; }
-.cruceta::before, .cruceta::after { content: ""; position: absolute; background: #1b1f24b8; border: 1px solid #ffffff40;
-  border-radius: 8px; box-shadow: inset 0 2px 4px #ffffff22, 0 2px 6px #0006; }
-.cruceta::after { top: 33%; height: 34%; left: 0; width: 100%; }
-.flecha { position: absolute; z-index: 1; color: #ffffffb0; font-size: calc(var(--t) * 0.15); line-height: 1;
-  transform: translate(-50%, -50%); pointer-events: none; }
-.flecha.arriba { left: 50%; top: 16%; } .flecha.abajo { left: 50%; top: 84%; }
-.flecha.izq { left: 16%; top: 50%; }
-.flecha small { display: block; font-size: 9px; font-weight: 700; opacity: .8; } .flecha.der { left: 84%; top: 50%; }
-.flecha.apretada { color: #fff; text-shadow: 0 0 8px #fff; }
 
-.palanca { position: absolute; left: 0; bottom: 0; width: calc(var(--t) * 0.5); height: calc(var(--t) * 0.5);
+.palanca { position: absolute; left: 0; bottom: 0; width: calc(var(--t) * 0.8); height: calc(var(--t) * 0.8);
   border-radius: 50%; background: #1b1f24a0; border: 1px solid #ffffff40; touch-action: none; }
 .perilla { position: absolute; left: 50%; top: 50%; width: 58%; height: 58%; border-radius: 50%;
   transform: translate(-50%, -50%); background: radial-gradient(circle at 40% 35%, #8a9098, #3a3f46);
@@ -96,7 +86,10 @@ body.con-mando #controles, body.con-mando .gatillo, body.con-mando .start { disp
 .boton small { display: block; font-size: 9px; font-weight: 600; opacity: .85; }
 .boton .relleno { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #7dff9a77; pointer-events: none; }
 .boton .txt { position: relative; pointer-events: none; }
-.boton.freno { border-color: #ff7070; background: #c8343488; width: 44%; height: 44%; }
+.boton.freno { border-color: #ff7070; background: #c8343488; width: 46%; height: 46%; left: 24%; top: 52%; }
+.boton.acel { width: 52%; height: 52%; left: 72%; top: 66%; }
+/* START solo cuando hace falta: con el motor apagado (titila) */
+.start:not(.llama) { display: none; }
 .boton.apagado { opacity: .5; }
 /* Cambios a la izquierda del rombo: los toca el pulgar derecho al soltar el gas */
 .cambios { position: absolute; right: 100%; top: 4%; bottom: 4%; margin-right: 8px; width: calc(var(--t) * 0.36);

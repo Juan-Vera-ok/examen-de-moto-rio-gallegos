@@ -171,7 +171,7 @@ export class Moto {
     if (this.esperaArranque > 0) {
       if (this.motor) this.esperaArranque = 0;
       else if (this.enPuntoMuerto || this.emb <= 0.3) { this.arrancando = 0.6; this.esperaArranque = 0; }
-      else if ((this.esperaArranque -= dt) <= 0) this.aviso = 'Para arrancar: punto muerto o embrague apretado (L)';
+      else if ((this.esperaArranque -= dt) <= 0) this.aviso = 'Para arrancar: punto muerto o L apretado';
     }
   }
 

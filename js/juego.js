@@ -344,14 +344,20 @@ function ponerCamara(dt) {
 function cambiarCamara() {
   primera = !primera; camIniciada = false;
   guardar('cam', primera ? '1' : '3');
+  rotulosMenu();
 }
 function cambiarLinea() {
   linea.visible = !linea.visible;
   guardar('linea', linea.visible ? '1' : '0');
-  document.getElementById('b-linea').classList.toggle('apagado', !linea.visible);
+  rotulosMenu();
+}
+// Cámara y línea están en el menú de pausa (24 dic, menos botones en pantalla); en la compu siguen C y L
+function rotulosMenu() {
+  document.querySelector('#menu [data-menu=camara]').textContent = 'Cámara: ' + (primera ? 'del piloto' : 'de atrás');
+  document.querySelector('#menu [data-menu=linea]').textContent = 'Línea del recorrido: ' + (linea.visible ? 'SÍ' : 'NO');
 }
 armarMandos({ camara: cambiarCamara, linea: cambiarLinea, primerToque: prenderSonido });
-document.getElementById('b-linea').classList.toggle('apagado', !linea.visible);
+rotulosMenu();
 
 // ---- Alambrado alrededor del playón: la moto no puede irse a cualquier lado
 const BORDE = { x1: -7, x2: R.LARGO + 7, z1: R.OCHO.c1[1] - R.OCHO.afuera - 4, z2: R.ANCHO + 8 };
@@ -704,6 +710,8 @@ menu.addEventListener('click', e => {
   const que = e.target.dataset?.menu;
   if (!que) { if (e.target === menu) abrirMenu(false); return; }
   if (que === 'seguir') abrirMenu(false);
+  if (que === 'camara') cambiarCamara();
+  if (que === 'linea') cambiarLinea();
   if (que === 'inclinar') prenderInclinar(!inclinacion().prendido, true);
   if (que === 'repe') { menu.classList.remove('visible'); verRepe(); }
   if (que === 'mapa') { menu.classList.remove('visible'); verMapa(); }
@@ -725,8 +733,8 @@ async function prenderInclinar(si, avisar) {
   const b = menu.querySelector('[data-menu=inclinar]');
   b.textContent = 'Doblar inclinando el celu: ' + (ok ? 'SÍ' : 'NO'); b.classList.toggle('prendido', ok);
   guardar('inclinar', ok ? '1' : '0');
-  if (avisar && si && !ok) cartel('No se pudo usar la inclinación', reloj, 4, 'Este celular o navegador no da el giro del teléfono');
-  else if (avisar && ok) cartel('Doblás inclinando el celu', reloj, 5, 'Poquito, como un volante: si lo inclinás mucho se pone vertical');
+  if (avisar && si && !ok) cartel('No se pudo usar la inclinación', reloj, 4, 'Este celular no lo permite');
+  else if (avisar && ok) cartel('Doblás inclinando el celu', reloj, 4, 'Poquito, como un volante');
 }
 if (tactil && leer('inclinar') === '1') prenderInclinar(true, false);   // en el iPhone el permiso necesita un toque: queda en NO
 // Si el celu pasa a vertical manejando (por inclinarlo de más), se pausa en vez de seguir sin poder ver

@@ -1,8 +1,8 @@
-// Mandos en pantalla al estilo de una consola portátil, repartidos como en una moto de verdad:
+// Mandos en pantalla, repartidos como en una moto de verdad (24 dic: menos cosas en pantalla, sin cruceta ni CÁM/LÍNEA):
 //   L = embrague (mano izquierda: deslizar ↓ suelta de a poco)   R = los dos frenos (freno combinado; Mauri, 22 dic)
-//   ▲▼ al lado del rombo = pedal de cambios (los toca el pulgar derecho al soltar el gas) ACEL = puño del acelerador (mano derecha)
-//   cruceta ◀▶ y palanca = manubrio (así el pulgar izquierdo queda para L y doblar)        FRENO = freno trasero (pie derecho)
-//   START = arranque                        CÁM y LÍNEA = cámara y línea del recorrido
+//   palanca = manubrio (o inclinar el celu, desde el menú)        ▲▼ al lado = pedal de cambios
+//   ACEL = puño del acelerador (mano derecha)                     FRENO = freno trasero (pie derecho)
+//   START = arranque (aparece solo con el motor apagado)          cámara y línea del recorrido: en el menú ☰
 // Y el teclado en la compu.
 
 const est = {
@@ -81,13 +81,6 @@ let sonidoListo = null;
 export function armarMandos({ camara, linea, primerToque }) {
   sonidoListo = primerToque;
 
-  // Cruceta: ◀ ▶ doblan mientras se mantienen.
-  const cruceta = document.getElementById('cruceta');
-  const fl = n => cruceta.querySelector('.flecha.' + n);
-  seguirDedo(cruceta, (x, y) => {
-    est.izq = x < -0.2; est.der = x > 0.2;
-    fl('izq').classList.toggle('apretada', est.izq); fl('der').classList.toggle('apretada', est.der);
-  }, () => { est.izq = est.der = false; fl('izq').classList.remove('apretada'); fl('der').classList.remove('apretada'); });
 
   // Pedal de cambios: un toque, un cambio.
   for (const [id, p] of [['b-sube', 1], ['b-baja', -1]]) {
@@ -133,8 +126,6 @@ export function armarMandos({ camara, linea, primerToque }) {
   }, () => { est.palanca = null; est.frenoL = false; rl.style.width = '0%'; bl.classList.remove('apretado'); }, (x, y) => { ly0 = y; });
   mantener('b-r', 'frenoD');
   document.getElementById('b-start').addEventListener('pointerdown', e => { e.preventDefault(); est.arranque = true; primerToque?.(); });
-  document.getElementById('b-camara').addEventListener('pointerdown', e => { e.preventDefault(); camara(); });
-  document.getElementById('b-linea').addEventListener('pointerdown', e => { e.preventDefault(); linea(); });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('dblclick', e => e.preventDefault());
 
