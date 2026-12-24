@@ -45,12 +45,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #20262b; col
   background: #0009; border-radius: 10px; font-size: clamp(15px, 3vw, 20px); font-weight: 800; width: max-content; max-width: 64vw;
   opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; text-align: center; }
 /* Metros hasta la línea de frenada del D (Mauri, 22 dic: "me cuesta la línea de frenado") */
-#distancia { position: fixed; top: calc(max(6px, env(safe-area-inset-top)) + 150px); left: 50%; transform: translateX(-50%);
+#distancia { position: fixed; top: calc(max(6px, env(safe-area-inset-top)) + 84px); left: 50%; transform: translateX(-50%);
   padding: 4px 14px; border-radius: 10px; background: #000a; font-size: clamp(16px, 3.4vw, 24px); font-weight: 900;
   pointer-events: none; display: none; white-space: nowrap; text-shadow: 0 1px 3px #000c; }
 #distancia.visible { display: block; }
+body.con-distancia #cartel { opacity: 0 !important; }   /* va en el lugar del cartel: en un celu chico abajo tapaba ▲ */
 #distancia.ya { background: #d32f2f; }
-#distancia.bien { background: #2e7d32; }
 #distancia.antes { background: #ef6c00; }
 body.repitiendo #distancia { display: none !important; }
 /* Con un mando conectado no hacen falta los botones de la pantalla (vuelven al tocarla) */
@@ -128,6 +128,7 @@ body.con-mando #controles, body.con-mando .gatillo, body.con-mando .start { disp
 #res-lista:empty { display: none; }
 #b-otra { font: 800 17px system-ui, sans-serif; color: #fff; background: #1d4f91; border: 0; border-radius: 12px; padding: 12px 26px; min-height: 44px; }
 .res-botones { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#b-res-repe { font: 800 17px system-ui, sans-serif; color: #1d4f91; background: transparent; border: 2px solid #1d4f91; border-radius: 12px; padding: 10px 20px; min-height: 44px; }
 #b-compartir { font: 800 17px system-ui, sans-serif; color: #fff; background: #1f8a3e; border: 0; border-radius: 12px; padding: 12px 22px; min-height: 44px; }
 
 #girar { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
@@ -212,6 +213,16 @@ body.automatica .cambios, body.sin-embrague #emb, body.sin-embrague #b-start { d
 #menu small.solo-celu { opacity: .8; font-size: 12px; margin-top: -2px; }
 #menu button[data-menu=inclinar].prendido { background: #2e5d7d; border-color: #8fd0ff; }
 @media not (pointer: coarse) { .solo-celu { display: none; } }
+@media (pointer: coarse) { .solo-compu { display: none; } }
+#tramo { white-space: nowrap; }
+@media (max-width: 600px) { #tramo { font-size: 11px; } }
+/* celus chicos apaisados (iPhone SE: 320 o 375 de alto): el menú más apretado para que entre */
+@media (max-height: 400px) {
+  #menu .caja { gap: 6px; }
+  #menu h2 { font-size: 20px; margin: 0; }
+  #menu button { padding: 7px 12px; font-size: 14px; }
+  #menu small.solo-celu { font-size: 11px; margin-top: 0; }
+}
 #repe { position: fixed; z-index: 7; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: none;
   align-items: center; gap: 12px; background: #000a; border: 1px solid #ffffff40; border-radius: 14px; padding: 6px 8px 6px 14px; }
 #repe.visible { display: flex; }
@@ -226,3 +237,6 @@ body.repitiendo #controles, body.repitiendo #aviso, body.repitiendo .gatillo, bo
 #mapa .ref { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
 #mapa .ref.camino { background: #4fa8ff; } #mapa .ref.hecho { background: #ffd34a; } #mapa .ref.moto { background: #ff4a3a; height: 10px; width: 10px; border-radius: 50%; }
 #mapa button { padding: 7px 14px; border-radius: 10px; border: 2px solid #5fa8d3; background: #2b3540; color: #fff; font: 700 14px system-ui, sans-serif; }
+
+/* Mando: el botón elegido de los menús se marca bien (se mueve con la cruceta, A lo aprieta, B vuelve) */
+body.con-mando button:focus { outline: 3px solid #ffd54a; outline-offset: 3px; }

@@ -160,9 +160,40 @@ export function armarMandos({ camara, linea, primerToque }) {
   addEventListener('pointerdown', () => document.body.classList.remove('con-mando'), true);
 }
 
+// Pantallas que se manejan con el mando: la de más arriba que esté abierta
+function pantallaAbierta() {
+  if (document.body.classList.contains('repitiendo')) return document.getElementById('repe');
+  for (const id of ['ficha', 'mapa', 'menu', 'resultado', 'elegir']) {
+    const el = document.getElementById(id);
+    if (el?.classList.contains('visible')) return el;
+  }
+  return null;
+}
+const botonesDe = p => [...p.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent !== null);
+const enfocado = p => botonesDe(p).find(b => b === document.activeElement);
+// Mueve el foco al botón más cercano en esa dirección (o al primero si no había ninguno)
+function moverFoco(p, dir) {
+  const bs = botonesDe(p); if (!bs.length) return;
+  const f = enfocado(p);
+  if (!f || !dir) return enfocar(bs.find(b => b.matches('.rendir, [data-menu=seguir], #b-otra')) ?? bs[0]);
+  const c = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const [fx, fy] = c(f);
+  let mejor = null, md = Infinity;
+  for (const b of bs) {
+    if (b === f) continue;
+    const [bx, by] = c(b), dx = bx - fx, dy = by - fy, avance = dx * dir[0] + dy * dir[1];
+    const costado = Math.abs(dx * dir[1] - dy * dir[0]);
+    if (avance <= 4 || costado > avance * 1.2) continue;   // solo lo que está más o menos para ese lado
+    const d = avance + costado * 3;
+    if (d < md) { md = d; mejor = b; }
+  }
+  if (mejor) enfocar(mejor);
+}
+function enfocar(b) { try { b.focus({ focusVisible: true }); } catch { b.focus(); } }
+
 // El mando se lee en cada cuadro (también con el menú abierto, para poder cerrarlo con SELECT).
 function leerMando({ camara, linea, primerToque }) {
-  let antes = [];
+  let antes = [], antesEje = [0, 0], antesP = null;
   const vuelta = () => {
     requestAnimationFrame(vuelta);
     const m = [...navigator.getGamepads()].find(g => g && g.connected);
@@ -170,6 +201,23 @@ function leerMando({ camara, linea, primerToque }) {
     const b = i => m.buttons[i] ? m.buttons[i].value > 0.3 || m.buttons[i].pressed : false;
     const toco = i => b(i) && !antes[i];
     const x = m.axes[0] || 0;
+    // Con una pantalla abierta (elegir moto, pausa, resultado, mapa, repetición) el mando la maneja y no la moto
+    const p = pantallaAbierta();
+    if (p !== antesP) { antesP = p; if (p && document.body.classList.contains('con-mando')) moverFoco(p, null); }   // marca el botón principal
+    if (p) {
+      Object.assign(pad, { acel: 0, frenoD: false, frenoT: false, embrague: false, izq: false, der: false, eje: null });
+      const y = m.axes[1] || 0, eje = [x > 0.5 ? 1 : x < -0.5 ? -1 : 0, y > 0.5 ? 1 : y < -0.5 ? -1 : 0];
+      const dir = toco(14) ? [-1, 0] : toco(15) ? [1, 0] : toco(12) ? [0, -1] : toco(13) ? [0, 1]
+        : (eje[0] || eje[1]) && !(antesEje[0] || antesEje[1]) ? eje : null;
+      antesEje = eje;
+      if (dir) moverFoco(p, dir);
+      if (toco(0) || toco(9)) { const f = enfocado(p); if (f) f.click(); else moverFoco(p, null); }
+      if (toco(1) || toco(8)) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+      if (m.buttons.some((_, i) => toco(i)) || dir) document.body.classList.add('con-mando');
+      antes = m.buttons.map((_, i) => b(i));
+      return;
+    }
+    antesEje = [0, 0];
     pad.acel = Math.max(m.buttons[7]?.value || 0, 0);
     pad.frenoD = b(6);
     pad.frenoT = b(0) || b(1);

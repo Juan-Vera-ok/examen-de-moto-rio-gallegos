@@ -588,6 +588,9 @@ function pasoFisica() {
   distanciaLinea();
   revisarInclinar();
   if (!r) return;
+  // parado en el D: el cartel dice a cuánto quedó de la línea (y abajo, pie en el piso y punto muerto)
+  if (r.tipo === 'aviso' && r.texto.startsWith('Bien: frenada del D') && examen.lineaD != null)
+    r.texto = (examen.lineaD < 0.05 ? 'Bien: justo en la línea' : `Bien: a ${examen.lineaD.toFixed(1).replace('.', ',')} m de la línea`) + r.texto.slice(r.texto.indexOf('. '));
   if (r.tipo === 'aviso') { const i = r.texto.indexOf('. '); cartel(i > 0 ? r.texto.slice(0, i) : r.texto, reloj, 4.5, i > 0 ? r.texto.slice(i + 2) : ''); }
   if (r.tipo === 'falta') {
     if (r.cono != null) caidos.set(r.cono, { t: 0, dir: moto.rumbo });
@@ -622,13 +625,14 @@ function distanciaLinea() {
     const ya = moto.v > 1 && falta <= frenar + 0.5;
     ponerDistancia(d, ya ? `¡FRENÁ! · ${fmt(Math.max(0, falta))} m` : `Línea a ${fmt(Math.max(0, falta))} m`, 'visible' + (ya ? ' ya' : ''));
     distHasta = reloj + 2.5;
-  } else if (examen.paroEnD && examen.lineaD != null && reloj < distHasta) {
-    ponerDistancia(d, examen.lineaD < 0.05 ? 'Justo en la línea' : `Quedaste a ${fmt(examen.lineaD)} m de la línea`, 'visible bien');
   } else if (examen.estado === 'falta' && examen.lineaD != null && examen.faltas.at(-1) === 'Frenaste antes de la línea' && reloj < distHasta) {
     ponerDistancia(d, `Quedaste a ${fmt(examen.lineaD)} m de la línea`, 'visible antes');
-  } else if (d.className) d.className = '';
+  } else if (d.className) ponerDistancia(d, d.textContent, '');
 }
-function ponerDistancia(d, texto, clase) { if (d.textContent !== texto) d.textContent = texto; if (d.className !== clase) d.className = clase; }
+function ponerDistancia(d, texto, clase) {
+  if (d.textContent !== texto) d.textContent = texto;
+  if (d.className !== clase) { d.className = clase; document.body.classList.toggle('con-distancia', clase !== ''); }
+}
 
 function dibujar(dt) {
   motoNodo.position.set(moto.x, 0, moto.z);

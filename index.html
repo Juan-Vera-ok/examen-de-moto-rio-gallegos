@@ -21,6 +21,9 @@
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/jsm/" } }
 </script>
+<!-- Contador de visitas de Vercel (Web Analytics): cuenta recién cuando se activa en el panel del proyecto; sin cookies -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <canvas id="lienzo"></canvas>
@@ -69,7 +72,7 @@
     <button data-menu="elegir">Elegir otra moto</button>
     <button data-menu="inclinar" class="solo-celu">Doblar inclinando el celu: NO</button>
     <small class="solo-celu">Inclinalo poquito, como un volante. Si lo inclinás mucho la pantalla se pone vertical y el juego se pausa.</small>
-    <small>En la compu: Esc abre y cierra este menú</small>
+    <small class="solo-compu">En la compu: Esc abre y cierra este menú</small>
   </div>
 </div>
 <div id="repe"><b>REPETICIÓN</b><span id="repe-intento"></span><button id="b-repe-salir">Salir ✕</button></div>
